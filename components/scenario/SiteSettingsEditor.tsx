@@ -1,166 +1,207 @@
 "use client";
 
-import { useState } from "react";
-import { Site } from "@prisma/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { updateSite } from "@/lib/actions";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { Save, AlertTriangle } from "lucide-react";
+import { updateSiteProfile, updateSiteRates } from "@/lib/actions";
+import type { SiteProjection } from "@/lib/engine/aggregator";
+import { Editor, Field, number, text } from "./Editor";
+import { formatRate, formatPercent } from "./format";
+import { rateEventsFrom, isAutoEscalated, settingsRows, type WorkspaceSite } from "./model";
 
-interface SiteSettingsEditorProps {
-    site: Site;
+const columns = ["totalItCapacityMw", "legacyItLoadMw", "mechanicalLoadMw"] as const;
+const labels = ["IT limit", "Legacy load", "Mechanical"];
+
+function fill(form: HTMLFormElement, index: number, keys: readonly string[], length: number) {
+  for (const key of keys) {
+    const source = form.elements.namedItem(`${index}.${key}`);
+    if (!(source instanceof HTMLInputElement)) continue;
+    for (let i = index + 1; i < length; i++) {
+      const target = form.elements.namedItem(`${i}.${key}`);
+      if (target instanceof HTMLInputElement) target.value = source.value;
+    }
+  }
 }
 
-export function SiteSettingsEditor({ site }: SiteSettingsEditorProps) {
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [formData, setFormData] = useState({
-        totalItCapacityMw: site.totalItCapacityMw,
-        electricalCapacityMw: site.electricalCapacityMw || 0,
-        electricityRatePerKwh: site.electricityRatePerKwh,
-        inflationRate: site.inflationRate,
-        baselineItPowerMw: site.baselineItPowerMw,
-        baselineMechanicalMw: site.baselineMechanicalMw || 0,
-    });
-
-    async function handleSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        setError(null);
-        setLoading(true);
-        try {
-            const result = await updateSite(site.id, formData);
-            if (!result.success) setError(result.error);
-        } catch (err) {
-            console.error(err);
-            setError('Failed to save settings');
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{site.name} Site Configuration</CardTitle>
-            </CardHeader>
-            <CardContent>
-                {error && (
-                    <Alert variant="destructive">
-                        <AlertTriangle className="h-4 w-4" />
-                        <AlertTitle>Error</AlertTitle>
-                        <AlertDescription>{error}</AlertDescription>
-                    </Alert>
-                )}
-                <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="grid grid-cols-2 gap-6">
-                        {/* Capacity Settings */}
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold">Capacity Limits</h3>
-                            <div className="grid gap-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="totalItCapacityMw">Total IT Capacity (MW)</Label>
-                                    <Input
-                                        id="totalItCapacityMw"
-                                        type="number"
-                                        step="0.01"
-                                        value={formData.totalItCapacityMw}
-                                        onChange={(e) => setFormData({ ...formData, totalItCapacityMw: parseFloat(e.target.value) })}
-                                    />
-                                    <p className="text-xs text-muted-foreground">Maximum IT power capacity for this site</p>
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="electricalCapacityMw">Electrical Capacity (MW)</Label>
-                                    <Input
-                                        id="electricalCapacityMw"
-                                        type="number"
-                                        step="0.01"
-                                        value={formData.electricalCapacityMw}
-                                        onChange={(e) => setFormData({ ...formData, electricalCapacityMw: parseFloat(e.target.value) })}
-                                    />
-                                    <p className="text-xs text-muted-foreground">Maximum electrical infrastructure capacity</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Baseline Power */}
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold">Baseline Loads</h3>
-                            <div className="grid gap-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="baselineItPowerMw">Baseline IT Power (MW)</Label>
-                                    <Input
-                                        id="baselineItPowerMw"
-                                        type="number"
-                                        step="0.01"
-                                        value={formData.baselineItPowerMw}
-                                        onChange={(e) => setFormData({ ...formData, baselineItPowerMw: parseFloat(e.target.value) })}
-                                    />
-                                    <p className="text-xs text-muted-foreground">Existing IT equipment load (excluded from projections)</p>
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="baselineMechanicalMw">Baseline Mechanical (MW)</Label>
-                                    <Input
-                                        id="baselineMechanicalMw"
-                                        type="number"
-                                        step="0.01"
-                                        value={formData.baselineMechanicalMw}
-                                        onChange={(e) => setFormData({ ...formData, baselineMechanicalMw: parseFloat(e.target.value) })}
-                                    />
-                                    <p className="text-xs text-muted-foreground">Existing mechanical/cooling load</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-6">
-                        {/* Electricity Rates */}
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold">Electricity Rates</h3>
-                            <div className="grid gap-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="electricityRatePerKwh">Rate ($/kWh)</Label>
-                                    <Input
-                                        id="electricityRatePerKwh"
-                                        type="number"
-                                        step="0.0001"
-                                        value={formData.electricityRatePerKwh}
-                                        onChange={(e) => setFormData({ ...formData, electricityRatePerKwh: parseFloat(e.target.value) })}
-                                    />
-                                    <p className="text-xs text-muted-foreground">Base electricity rate (e.g., 0.10 = $0.10/kWh)</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Inflation */}
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold">Cost Assumptions</h3>
-                            <div className="grid gap-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="inflationRate">Rate Inflation (%/year)</Label>
-                                    <Input
-                                        id="inflationRate"
-                                        type="number"
-                                        step="0.01"
-                                        value={formData.inflationRate * 100}
-                                        onChange={(e) => setFormData({ ...formData, inflationRate: parseFloat(e.target.value) / 100 })}
-                                    />
-                                    <p className="text-xs text-muted-foreground">Annual electricity rate inflation (e.g., 10 = 10%)</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end">
-                        <Button type="submit" disabled={loading}>
-                            <Save className="mr-2 h-4 w-4" />
-                            {loading ? "Saving..." : "Save Settings"}
+export function SiteSettingsEditor({
+  site,
+  projection,
+  inflation,
+}: {
+  site: WorkspaceSite;
+  projection: readonly SiteProjection[];
+  inflation: number;
+}) {
+  const rows = settingsRows(projection, site.profiles);
+  const automatic = isAutoEscalated(site.rates, site.electricityRatePerKwh, inflation);
+  return (
+    <section className="space-y-4">
+      <h2 className="text-lg font-semibold">{site.name} settings</h2>
+      <div className="flex flex-wrap gap-2">
+        <Editor
+          wide
+          title="Quarterly profile"
+          description="All loads in MW. Fill forward copies the three values to every following quarter. Blank mechanical means no recorded load."
+          trigger={<Button>Edit profile</Button>}
+          submit="Save profile"
+          save={(f) =>
+            updateSiteProfile(
+              site.id,
+              rows.map(({ quarter }, i) => ({
+                quarter,
+                totalItCapacityMw: number(f, `${i}.totalItCapacityMw`),
+                legacyItLoadMw: number(f, `${i}.legacyItLoadMw`),
+                mechanicalLoadMw: text(f, `${i}.mechanicalLoadMw`)
+                  ? number(f, `${i}.mechanicalLoadMw`)
+                  : null,
+              })),
+            )
+          }
+        >
+          <div className="max-h-[52dvh] overflow-auto">
+            <table className="w-full text-left text-sm [&_td]:p-1 [&_th]:p-1 [&_label]:sr-only [&_th:first-child]:sticky [&_th:first-child]:left-0 [&_th:first-child]:bg-background [&_input]:scroll-mt-12">
+              <thead className="sticky top-0 z-10 bg-background">
+                <tr>
+                  <th>Quarter</th>
+                  {labels.map((l) => (
+                    <th key={l}>{l}</th>
+                  ))}
+                  <th>Copy row</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ quarter, profile }, i) => (
+                  <tr key={quarter}>
+                    <th>{quarter}</th>
+                    {columns.map((key, j) => (
+                      <td key={key} className="min-w-28">
+                        <Field
+                          label={`${quarter} ${labels[j]} (MW)`}
+                          type="number"
+                          name={`${i}.${key}`}
+                          defaultValue={profile[key] ?? ""}
+                          min={0}
+                          required={j !== 2}
+                        />
+                      </td>
+                    ))}
+                    <td>
+                      {i < rows.length - 1 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-label={`Fill forward from ${quarter}`}
+                          onClick={(e) => {
+                            if (e.currentTarget.form) fill(e.currentTarget.form, i, columns, rows.length);
+                          }}
+                        >
+                          Fill forward
                         </Button>
-                    </div>
-                </form>
-            </CardContent>
-        </Card>
-    );
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Editor>
+        <Editor
+          title="Rate schedule"
+          description="Edit the resolved $/kWh for each quarter. Fill forward replaces all subsequent rates."
+          trigger={<Button variant="outline">Edit rates</Button>}
+          submit="Save rates"
+          save={(f) =>
+            updateSiteRates(site.id, {
+              initialRate: number(f, "0.rate"),
+              events: rateEventsFrom(
+                rows.map(({ quarter }, i) => ({ quarter, ratePerKwh: number(f, `${i}.rate`) })),
+              ),
+            })
+          }
+        >
+          <div className="max-h-[50dvh] space-y-2 overflow-y-auto">
+            {rows.map(({ quarter, rate }, i) => (
+              <div className="flex items-end gap-2" key={quarter}>
+                <Field
+                  name={`${i}.rate`}
+                  label={`${quarter} ($/kWh)`}
+                  type="number"
+                  min={0}
+                  required
+                  defaultValue={rate}
+                />
+                {i < rows.length - 1 && (
+                  <Button
+                    variant="outline"
+                    type="button"
+                    aria-label={`Fill rates from ${quarter}`}
+                    onClick={(e) => {
+                      if (e.currentTarget.form) fill(e.currentTarget.form, i, ["rate"], rows.length);
+                    }}
+                  >
+                    Fill forward
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </Editor>
+        <Editor
+          title="Rebuild rates"
+          description={`Replace every rate with a flat rate or apply ${formatPercent(inflation)} annual inflation each Q3.`}
+          trigger={<Button variant="outline">Rebuild rates</Button>}
+          submit="Replace rates"
+          save={(f) =>
+            updateSiteRates(site.id, {
+              initialRate: number(f, "initialRate"),
+              events: text(f, "mode") === "flat" ? [] : undefined,
+            })
+          }
+        >
+          <Field
+            name="initialRate"
+            label="Initial rate ($/kWh)"
+            type="number"
+            min={0}
+            required
+            defaultValue={site.electricityRatePerKwh}
+          />
+          <Field
+            name="mode"
+            label="Behavior"
+            options={[
+              ["auto", "Annual inflation"],
+              ["flat", "Flat rate"],
+            ]}
+          />
+        </Editor>
+      </div>
+      <p>
+        {automatic ? `Automatic Q3 inflation: ${formatPercent(inflation)}` : "Custom or flat schedule"} ·
+        Power in MW
+      </p>
+      <div className="overflow-auto">
+        <table className="w-full whitespace-nowrap text-right [&_th]:p-2 [&_td]:p-2 [&_tr]:border-b">
+          <thead>
+            <tr>
+              <th>Quarter</th>
+              {labels.map((l) => (
+                <th key={l}>{l}</th>
+              ))}
+              <th>Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ quarter, profile, rate }) => (
+              <tr key={quarter}>
+                <th>{quarter}</th>
+                {columns.map((key) => (
+                  <td key={key}>{profile[key] ?? "—"}</td>
+                ))}
+                <td>{formatRate(rate)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }

@@ -1,94 +1,171 @@
 "use client";
-
-import { Site, LineItem, CatalogItem } from "@prisma/client";
-import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AddLineItemDialog } from "./AddLineItemDialog";
-import { EditLineItemDialog } from "./EditLineItemDialog";
-import { deleteLineItem } from "@/lib/actions";
+import type { CatalogItem } from "@prisma/client";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { addLineItem, updateLineItem, deleteLineItem } from "@/lib/actions";
+import { linePowerMw } from "@/lib/engine/projector";
+import { Editor, Field, text, number } from "./Editor";
+import { sortLines, describeSchedule, lineSchedule, type WorkspaceLine, type WorkspaceSite } from "./model";
+import { formatMw, formatQuantity, formatNumber } from "./format";
+import { Actuals } from "./Actuals";
 
-interface SitePlanEditorProps {
-    site: Site & {
-        lineItems: (LineItem & { catalogItem: CatalogItem })[];
-    };
-    catalogItems: CatalogItem[];
+type Plan = { site: WorkspaceSite; catalog: CatalogItem[]; quarters: string[] };
+
+function Deployment({ site, catalog, quarters, line }: Plan & { line?: WorkspaceLine }) {
+  const schedule = line && lineSchedule(line, quarters);
+  const mask = schedule?.kind === "quarters";
+  return (
+    <Editor<unknown>
+      title={line ? "Edit deployment" : "Add deployment"}
+      description={`${site.name} · End quarter is inclusive. Leave it blank to keep running.`}
+      trigger={line ? <Button variant="outline">Edit</Button> : <Button>Add deployment</Button>}
+      submit={line ? "Save deployment" : "Create deployment"}
+      save={(f) => {
+        const startQuarter = text(f, "startQuarter"),
+          endQuarter = text(f, "endQuarter");
+        const catalogItemId = text(f, "catalogItemId");
+        const replaceMask =
+          mask && (startQuarter !== schedule.first || endQuarter !== schedule.last || f.has("replace"));
+        const fields = {
+          catalogItemId,
+          quantity: number(f, "quantity"),
+          projectTag: text(f, "projectTag"),
+          ...(mask && !replaceMask ? {} : { startQuarter, endQuarter, activeQuarters: [] }),
+          ...(line && catalogItemId !== line.catalogItemId
+            ? { powerMwOverride: null, typeOverride: null, capacityOverride: null }
+            : {}),
+        };
+        return line ? updateLineItem(line.id, fields) : addLineItem(site.id, fields);
+      }}
+    >
+      <Field
+        name="catalogItemId"
+        label="Catalog item"
+        defaultValue={line?.catalogItemId}
+        required
+        options={catalog.map((c) => [c.id, `${c.name} · ${formatNumber(c.powerKw, 3)} kW`])}
+      />
+      <Field
+        name="quantity"
+        type="number"
+        label="Servers (fractions allowed)"
+        defaultValue={line?.quantity ?? 1}
+        required
+      />
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          name="startQuarter"
+          label="Start quarter"
+          defaultValue={line ? (schedule?.first ?? "") : quarters[0]}
+          required={!line}
+        />
+        <Field
+          name="endQuarter"
+          label="End quarter"
+          defaultValue={schedule?.last ?? line?.endQuarter ?? ""}
+        />
+      </div>
+      {mask && (
+        <div className="space-y-2 text-sm">
+          <p>
+            Active: {describeSchedule(schedule)}. Changing dates replaces individual quarters with one
+            continuous range.
+          </p>
+          <label className="flex items-center gap-2">
+            <input name="replace" type="checkbox" className="size-6 shrink-0" />
+            Use a continuous range even if dates match
+          </label>
+        </div>
+      )}
+      {line &&
+        (line.powerMwOverride !== null || line.typeOverride !== null || line.capacityOverride !== null) && (
+          <p className="text-sm">
+            This row has workbook overrides. Switching catalog items clears its power, type and capacity
+            overrides.
+          </p>
+        )}
+      <Field name="projectTag" label="Project tag" defaultValue={line?.projectTag ?? ""} />
+    </Editor>
+  );
 }
 
-export function SitePlanEditor({ site, catalogItems }: SitePlanEditorProps) {
-    const router = useRouter();
-
-    async function handleDelete(lineItemId: string) {
-        await deleteLineItem(lineItemId);
-        router.refresh();
-    }
-
-    return (
-        <Card className="h-full">
-            <CardHeader className="flex flex-row items-center justify-between py-4">
-                <CardTitle className="text-lg">Deployment Plan: {site.name}</CardTitle>
-                <AddLineItemDialog siteId={site.id} catalogItems={catalogItems} />
-            </CardHeader>
-            <CardContent>
-                <div className="rounded-md border">
-                    <table className="w-full text-sm">
-                        <thead className="bg-muted">
-                            <tr>
-                                <th className="h-10 px-4 text-left font-medium">Equipment</th>
-                                <th className="h-10 px-4 text-left font-medium">Tag</th>
-                                <th className="h-10 px-4 text-left font-medium">Start</th>
-                                <th className="h-10 px-4 text-left font-medium">End/Life</th>
-                                <th className="h-10 px-4 text-right font-medium">Qty</th>
-                                <th className="h-10 px-4 text-right font-medium">MW</th>
-                                <th className="h-10 px-4 text-center font-medium">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {site.lineItems.length === 0 ? (
-                                <tr>
-                                    <td colSpan={7} className="h-24 text-center text-muted-foreground">
-                                        No deployment items yet.
-                                    </td>
-                                </tr>
-                            ) : (
-                                site.lineItems.map(item => (
-                                    <tr key={item.id} className="border-t hover:bg-muted/50">
-                                        <td className="p-4 font-medium">{item.catalogItem.name}</td>
-                                        <td className="p-4 text-muted-foreground">{item.projectTag || "-"}</td>
-                                        <td className="p-4">{item.startQuarter}</td>
-                                        <td className="p-4">{item.endQuarter || "Indefinite"}</td>
-                                        <td className="p-4 text-right">{item.quantity}</td>
-                                        <td className="p-4 text-right transform-gpu">
-                                            {((item.quantity * item.catalogItem.powerKw) / 1000).toFixed(2)} MW
-                                        </td>
-                                        <td className="p-4 text-center">
-                                            <div className="flex items-center justify-center gap-1">
-                                                <EditLineItemDialog lineItem={item} catalogItems={catalogItems} />
-                                                <form action={() => handleDelete(item.id)}>
-                                                    <Button 
-                                                        type="submit" 
-                                                        variant="ghost" 
-                                                        size="sm"
-                                                        aria-label={`Delete ${item.catalogItem.name}`}
-                                                        onClick={(e) => {
-                                                            if (!confirm(`Delete ${item.catalogItem.name} (${item.quantity} units)?`)) {
-                                                                e.preventDefault();
-                                                            }
-                                                        }}
-                                                    >
-                                                        <Trash2 className="h-4 w-4 text-red-500" />
-                                                    </Button>
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </CardContent>
-        </Card>
-    );
+export function SitePlanEditor(props: Plan) {
+  const { site, catalog, quarters } = props;
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">
+          {site.name} deployments ({site.lineItems.length})
+        </h2>
+        {catalog.length ? (
+          <Deployment {...props} />
+        ) : (
+          <Link href="/catalog" className="underline">
+            Add hardware to the catalog
+          </Link>
+        )}
+      </div>
+      {!site.lineItems.length ? (
+        <p>No deployments planned for this site.</p>
+      ) : (
+        <table className="block w-full text-left md:table">
+          <thead className="hidden bg-muted md:table-header-group [&_th]:p-2">
+            <tr>
+              <th>Hardware / project</th>
+              <th>Servers</th>
+              <th>Active quarters</th>
+              <th>When active</th>
+              <th>Actuals / variance</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody className="block md:table-row-group">
+            {sortLines(site.lineItems).map((line) => {
+              const schedule = lineSchedule(line, quarters);
+              return (
+                <tr
+                  key={line.id}
+                  className="grid grid-cols-2 items-center gap-2 border-b py-4 hover:bg-muted/40 md:table-row [&_td]:min-w-0 md:[&_td]:p-2"
+                >
+                  <td className="col-span-2">
+                    <strong>{line.catalogItem.name}</strong>
+                    {line.projectTag && <p>{line.projectTag}</p>}
+                  </td>
+                  <td>
+                    {formatQuantity(line.quantity)}
+                    <span className="md:hidden"> servers</span>
+                  </td>
+                  <td className="col-span-2">
+                    {describeSchedule(schedule)}
+                    {!schedule.activeCount && schedule.first && <p>Outside horizon</p>}
+                  </td>
+                  <td className="row-start-2 col-start-2 whitespace-nowrap">
+                    {formatMw(linePowerMw(line), 3)}
+                  </td>
+                  <td className="col-span-2">
+                    <Actuals line={line} schedule={schedule} />
+                  </td>
+                  <td className="col-span-2">
+                    <div className="flex flex-wrap gap-1">
+                      <Deployment {...props} line={line} />
+                      <Editor
+                        title={`Delete ${line.catalogItem.name}?`}
+                        description={`${site.name} · ${line.quantity} servers. Actuals will also be removed.`}
+                        submit="Delete deployment"
+                        destructive
+                        trigger={<Button variant="ghost">Delete</Button>}
+                        save={() => deleteLineItem(line.id)}
+                      >
+                        {null}
+                      </Editor>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
 }
