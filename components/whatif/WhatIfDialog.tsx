@@ -211,7 +211,7 @@ export function WhatIfDialog({
                     actualEndQuarter: null,
                     actualQuantity: null,
                     varianceNotes: null,
-                } as Omit<LineItem, "id" | "createdAt" | "updatedAt">,
+                },
                 catalogItem,
             },
         };
@@ -529,7 +529,7 @@ export function WhatIfDialog({
                                                             setModifyLineItem({
                                                                 lineItemId: v,
                                                                 quantity: li.quantity,
-                                                                startQuarter: li.startQuarter,
+                                                                startQuarter: li.startQuarter ?? "",
                                                                 endQuarter: li.endQuarter || "",
                                                             });
                                                         }

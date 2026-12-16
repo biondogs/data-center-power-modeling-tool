@@ -3,7 +3,7 @@ import { CapacityAnalyzer } from './capacity';
 import { ProjectAggregator } from './project';
 import { TimelineEngine } from './timeline';
 import { WhatIfEngine } from './whatif';
-import type { CatalogItem, LineItem, Site, Assumption } from '@prisma/client';
+import type { CatalogItem, LineItem, Site } from '@prisma/client';
 import type { SiteProjection } from './aggregator';
 
 // ============================================================================
@@ -35,13 +35,15 @@ describe('CapacityAnalyzer', () => {
         quarter: '2024Q1',
         year: 2024,
         quarterNum: 1,
-        itPowerMw: 2,
+        totalItCapacityMw: 10, rackSpaceU: 0, liquidCoolingKw: 0, airCoolingKw: 0,
+        electricalMw: 3, diskPB: { Hdisk: 0, Sdisk: 0 },
+        itPowerMw: 3,
         baselineItPowerMw: 1,
         totalItPowerMw: 3,
-        availablePowerMw: 7,
-        usedPowerMw: 2,
-        remainingPowerMw: 5,
-        adjustedPowerMw: 4.05,
+        availablePowerMw: 9,
+        usedPowerMw: 3,
+        remainingPowerMw: 7,
+        adjustedPowerMw: 3,
         mechanicalLoadMw: 1.05,
         totalFacilityPowerMw: 4.05,
         capacity: {},
@@ -54,14 +56,13 @@ describe('CapacityAnalyzer', () => {
 
     describe('analyzeSiteCapacity - edge cases', () => {
         it('should handle zero capacity site gracefully', () => {
-            // Zero capacity might be treated as unlimited (no constraint)
             const zeroSite = { ...mockSite, totalItCapacityMw: 0, electricalCapacityMw: 0 };
-            const projections = [createProjection({ totalItPowerMw: 0 })];
+            const projections = [createProjection({ totalItPowerMw: 0, totalItCapacityMw: 0 })];
             const result = CapacityAnalyzer.analyzeSiteCapacity(zeroSite, projections, 0.8, 1.0);
 
             // Should not throw, should return a result
             expect(result.siteId).toBe('site1');
-            expect(typeof result.overallStatus).toBe('string');
+            expect(result.overallStatus).toBe('ok');
         });
 
         it('should handle zero baseline power', () => {
@@ -75,24 +76,24 @@ describe('CapacityAnalyzer', () => {
 
         it('should handle cooling capacity when limits are exceeded', () => {
             // The cooling constraint check requires specific projection data
-            const result = CapacityAnalyzer.analyzeSiteCapacity(mockSite, [createProjection({ mechanicalLoadMw: 1000 })], 0.8, 1.0);
+            const result = CapacityAnalyzer.analyzeSiteCapacity(mockSite, [createProjection({ liquidCoolingKw: 5001 })], 0.8, 1.0);
             
-            expect(result).toBeDefined();
+            expect(result.constraints.find(c => c.name === 'Liquid Cooling')?.status).toBe('critical');
             expect(result.constraints.length).toBeGreaterThan(0);
         });
 
         it('should handle rack space when utilization is high', () => {
             const limitedRack = { ...mockSite, totalRackSpaceU: 10, usedRackSpaceU: 9 };
             const projections = [createProjection({ 
-                capacity: { rack: 8 },
+                rackSpaceU: 8,
             })];
             const result = CapacityAnalyzer.analyzeSiteCapacity(limitedRack, projections, 0.8, 1.0);
 
-            expect(result).toBeDefined();
+            expect(result.constraints.find(c => c.type === 'rack')?.used).toBe(17);
             expect(result.constraints.length).toBeGreaterThan(0);
         });
 
-        it('should handle multiple quarters - feature may only check last quarter', () => {
+        it('finds peak utilization across quarters', () => {
             const projections = [
                 createProjection({ quarter: '2024Q1', totalItPowerMw: 3 }),
                 createProjection({ quarter: '2024Q2', totalItPowerMw: 6 }),
@@ -102,7 +103,8 @@ describe('CapacityAnalyzer', () => {
             const result = CapacityAnalyzer.analyzeSiteCapacity(mockSite, projections, 0.8, 1.0);
 
             expect(result).toBeDefined();
-            expect(result.overallStatus).toBeDefined();
+            expect(result.overallStatus).toBe('warning');
+            expect(result.peakQuarter).toBe('2024Q3');
         });
 
         it('should handle missing assumptions with defaults', () => {
@@ -116,10 +118,10 @@ describe('CapacityAnalyzer', () => {
     describe('checkDeploymentCapacity - edge cases', () => {
         it('should handle zero capacity site', () => {
             const zeroSite = { ...mockSite, totalItCapacityMw: 0 };
-            const result = CapacityAnalyzer.checkDeploymentCapacity(zeroSite, [createProjection()], 1, 100, 1);
+            const result = CapacityAnalyzer.checkDeploymentCapacity(zeroSite, [createProjection({ totalItCapacityMw: 0 })], 1, 100, 1);
 
             // Result should be valid, even if capacity is zero
-            expect(typeof result.allowed).toBe('boolean');
+            expect(result.allowed).toBe(false);
             expect(Array.isArray(result.violations)).toBe(true);
         });
 
@@ -153,6 +155,7 @@ describe('ProjectAggregator', () => {
         category: 'GPU',
         vendor: 'SMC',
         model: 'H100',
+        serversPerBlock: 8,
         powerKw: 12.5,
         cost: 250000,
         capacityType: 'GPU',
@@ -236,14 +239,13 @@ describe('ProjectAggregator', () => {
             const result = ProjectAggregator.aggregateByProject(allLineItems, projections);
 
             expect(result['Project-A'].lineItemCount).toBe(3);
-            // The totalPowerMw depends on projection data, just verify it exists
-            expect(result['Project-A'].totalPowerMw).toBeDefined();
+            expect(result['Project-A'].totalPowerMw).toBe(1.5);
         });
 
         it('should handle missing catalog item references gracefully', () => {
             const catalogItem = { ...createMockCatalogItem(), id: 'missing' } as CatalogItem;
             const lineItem = createMockLineItem(catalogItem, { catalogItemId: 'missing' });
-            const lineItems = [{ ...lineItem, catalogItem: undefined as any }] as any[];
+            const lineItems = [{ ...lineItem, catalogItem: undefined }];
             const projections = [[{ quarter: '2024Q1', powerMw: 0.5, capex: 100000, activeUnits: 10, opex: 0, capacity: { type: 'GPU', value: 10 } }]];
 
             // Should not throw
@@ -263,6 +265,7 @@ describe('TimelineEngine', () => {
         category: 'GPU',
         vendor: 'SMC',
         model: 'H100',
+        serversPerBlock: 8,
         powerKw: 12.5,
         cost: 250000,
         capacityType: 'GPU',
@@ -334,7 +337,7 @@ describe('TimelineEngine', () => {
 
             const result = TimelineEngine.generateTimeline(lineItems, '2020Q1', '2030Q4');
 
-            expect(result.items[0].duration).toBeGreaterThan(0);
+            expect(result.items[0].duration).toBe(44);
         });
 
         it('should assign default color for unknown categories', () => {
@@ -387,6 +390,7 @@ describe('WhatIfEngine', () => {
         category: 'GPU',
         vendor: 'SMC',
         model: 'H100',
+        serversPerBlock: 8,
         powerKw: 12.5,
         cost: 250000,
         capacityType: 'GPU',
@@ -425,7 +429,7 @@ describe('WhatIfEngine', () => {
     } as Site & { lineItems: (LineItem & { catalogItem: CatalogItem })[] });
 
     describe('applyChanges - edge cases', () => {
-        it('should handle invalid change type gracefully', () => {
+        it('projects an added single-quarter deployment', () => {
             const catalogItem = createMockCatalogItem();
             const change = {
                 type: 'addLineItem' as const,
@@ -453,7 +457,7 @@ describe('WhatIfEngine', () => {
 
             // Should not crash
             expect(result.scenario).toBeDefined();
-            expect(result.projections).toBeDefined();
+            expect(result.projections.site1.map(p => p.itPowerMw)).toEqual([0.0625, 0, 0, 0]);
         });
 
         it('should handle multiple changes in sequence', () => {
@@ -550,10 +554,11 @@ describe('WhatIfEngine', () => {
                 updatedAt: new Date(),
             } as LineItem & { catalogItem: CatalogItem };
 
-            const alternatives = WhatIfEngine.suggestAlternatives(lineItem, [currentItem, lowerPower, higherPower]);
+            const cheaper = createMockCatalogItem({ id: 'cheaper', powerKw: 14, cost: 80000 });
+            const alternatives = WhatIfEngine.suggestAlternatives(lineItem, [currentItem, lowerPower, higherPower, cheaper]);
 
             // Should return some alternatives (not empty)
-            expect(alternatives.length).toBeGreaterThanOrEqual(0);
+            expect(alternatives).toEqual([cheaper]);
         });
     });
 });

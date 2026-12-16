@@ -113,7 +113,7 @@ export function EditLineItemDialog({ lineItem, catalogItems }: EditLineItemDialo
                                 id="edit-startQuarter" 
                                 name="startQuarter" 
                                 className="col-span-3" 
-                                defaultValue={lineItem.startQuarter}
+                                defaultValue={lineItem.startQuarter ?? ""}
                                 required 
                             />
                         </div>

@@ -1,13 +1,21 @@
-import { Assumption, CatalogItem, LineItem, Site } from "@prisma/client";
-import { Projector, ProjectorSettings } from "./projector";
-import { TimeUtils } from "./time";
+import type { Assumption, CatalogItem, LineItem, Site } from '@prisma/client';
+import { Projector, type Deployment, type ProjectorSettings } from './projector';
+import { buildProfile, buildRateSchedule, type ProfileRow, type RateRow } from './schedule';
+import { TimeUtils } from './time';
 
-// Extended Site type with line items and catalog data
-export type SiteWithLineItems = Site & {
-    lineItems: (LineItem & { catalogItem: CatalogItem })[];
+export type SiteInput = Pick<Site, 'totalItCapacityMw' | 'baselineItPowerMw' |
+    'baselineMechanicalMw' | 'electricityRatePerKwh'> & Partial<Pick<Site, 'inflationRate'>> & {
+    readonly profiles?: readonly ProfileRow[];
+    readonly rates?: readonly RateRow[];
+    readonly lineItems: readonly Deployment[];
 };
 
-// Excel-style projection result with detailed breakdown
+export type SiteWithLineItems = Site & {
+    profiles?: ProfileRow[];
+    rates?: RateRow[];
+    lineItems: (LineItem & { catalogItem: CatalogItem; activities?: { quarter: string }[] })[];
+};
+
 export type SiteProjection = {
     // Time period
     quarter: string;
@@ -19,20 +27,21 @@ export type SiteProjection = {
     baselineItPowerMw: number;
     totalItPowerMw: number;
 
-    // Adjusted/Cooled Power
-    adjustedPowerMw: number;  // IT power after cooling overhead
-    mechanicalLoadMw: number; // Mechanical cooling power required
-    totalFacilityPowerMw: number; // Total IT + Mechanical
-
-    // Capacity Analysis
-    availablePowerMw: number;    // Total capacity minus baseline
-    usedPowerMw: number;         // New deployment IT power
-    remainingPowerMw: number;    // Available - used
-
-    // Costs
+    adjustedPowerMw: number; // Utility-bearing subset, not facility power
+    mechanicalLoadMw: number;
+    totalFacilityPowerMw: number; // Modeled IT + profile mechanical
+    totalItCapacityMw: number;
+    availablePowerMw: number; // Limit minus legacy
+    usedPowerMw: number;
+    remainingPowerMw: number; // Derived headroom: limit minus modeled IT
+    rackSpaceU: number; // Active equipment only, before site baselines
+    liquidCoolingKw: number;
+    airCoolingKw: number;
+    electricalMw: number;
     electricityRatePerKwh: number;
-    utilityCost: number;
-    capex: number;
+    utilityCost: number; // Dollars
+    capex: number; // Dollars
+    diskPB: { Hdisk: number; Sdisk: number };
 
     // Capacity tracking
     capacity: Record<string, number>; // "GPU": 100, "Cores": 5000
@@ -46,120 +55,76 @@ export type SiteProjection = {
 };
 
 export class Aggregator {
-    /**
-     * Aggregates power and cost projections for a site across all quarters
-     * Matches the Excel calculation logic from the reference spreadsheet
-     */
+    /** Nonempty resolved series are authoritative; never re-inflate imported prices. */
     static aggregateSite(
-        site: SiteWithLineItems,
-        assumptions: Assumption[],
+        site: SiteInput,
+        assumptions: readonly Pick<Assumption, 'key' | 'value'>[],
         settings: ProjectorSettings
     ): SiteProjection[] {
         const quarters = TimeUtils.generateRange(settings.horizonStart, settings.horizonEnd);
-
-        // Resolve Global Assumptions
-        const coolingOverhead = assumptions.find(a => a.key === 'cooling_overhead')?.value || 1.35;
-        const inflationRate = assumptions.find(a => a.key === 'inflation_rate')?.value || 0.10;
-
-        // Site-specific electricity rate (from Excel Power Blocks sheet columns P-Q)
-        const baseRate = site.electricityRatePerKwh || 0.10;
-        const siteInflation = site.inflationRate || inflationRate;
-
-        // Site capacity limits (from Excel Baseline Power sheet)
-        const totalCapacity = site.totalItCapacityMw || 0;
-        const baselineIt = site.baselineItPowerMw || 0;
-
-        // Calculate available power for new deployments
-        // This is: Total capacity - baseline load
-        const availableForNewDeployments = totalCapacity - baselineIt;
-
-        // Project all line items independently
-        const projections = site.lineItems.map(li => Projector.projectLineItem(li, settings));
-
-        // Track cumulative inflation by year
-        let currentRate = baseRate;
-
-        return quarters.map((q, idx) => {
-            const qObj = TimeUtils.parse(q);
-
-            // Check if this is start of a new year (Q1) and idx > 0, then apply inflation
-            if (qObj.q === 1 && idx > 0) {
-                currentRate = baseRate * Math.pow(1 + siteInflation, qObj.year - TimeUtils.parse(quarters[0]).year);
-            }
-
-            // 1. Sum raw metrics from all deployed equipment
-            let itPowerMw = 0;
-            let capex = 0;
-            const capacity: Record<string, number> = {};
-            const projectBreakdown: NonNullable<SiteProjection['projectBreakdown']> = {};
-
-            for (const proj of projections) {
-                const point = proj.find(p => p.quarter === q);
-                if (point) {
-                    itPowerMw += point.powerMw;
-                    capex += point.capex;
-
-                    // Track capacity
-                    if (point.capacity.type) {
-                        capacity[point.capacity.type] = (capacity[point.capacity.type] || 0) + point.capacity.value;
-                    }
-
-                    // Track project breakdown
-                    if (point.projectTag) {
-                        if (!projectBreakdown[point.projectTag]) {
-                            projectBreakdown[point.projectTag] = { powerMw: 0, capex: 0, quantity: 0 };
-                        }
-                        projectBreakdown[point.projectTag].powerMw += point.powerMw;
-                        if (point.capex > 0) {
-                            projectBreakdown[point.projectTag].capex += point.capex;
-                        }
-                        projectBreakdown[point.projectTag].quantity += point.activeUnits;
-                    }
+        const assumption = (key: string) => assumptions.find(a => a.key === key)?.value;
+        const cooling = assumption('cooling_overhead') ?? 0.20;
+        const purchaseLeadQuarters = assumption('purchase_lead_quarters') ?? settings.purchaseLeadQuarters;
+        const rates = site.rates?.length ? site.rates : buildRateSchedule({
+            quarters, initialRate: site.electricityRatePerKwh,
+            inflationRate: assumption('inflation_rate') ?? site.inflationRate,
+        });
+        const profiles = site.profiles?.length ? site.profiles : buildProfile({
+            quarters, totalItCapacityMw: site.totalItCapacityMw,
+            legacyItLoadMw: site.baselineItPowerMw, mechanicalLoadMw: site.baselineMechanicalMw,
+        });
+        const byQuarter = new Map(profiles.map(row => [row.quarter, row]));
+        const prices = new Map(rates.map(row => [row.quarter, row.ratePerKwh]));
+        const lines = site.lineItems.map(item => ({
+            item, points: Projector.projectLineItem(item, { ...settings, purchaseLeadQuarters }),
+        }));
+        return quarters.map((quarter, i) => {
+            const { year, q } = TimeUtils.parse(quarter);
+            const profile = byQuarter.get(quarter);
+            const rate = prices.get(quarter);
+            if (!profile || rate === undefined) throw new RangeError('Missing profile or rate for ' + quarter);
+            const { totalItCapacityMw, legacyItLoadMw, adjustedMwOverride } = profile;
+            const mechanicalLoadMw = profile.mechanicalLoadMw ?? 0;
+            const capacity: Record<string, number> = { GPU: 0, core: 0, PB: 0 };
+            const diskPB = { Hdisk: 0, Sdisk: 0 };
+            const projects = new Map<string, { powerMw: number; capex: number; quantity: number }>();
+            let power = 0, exempt = 0, capex = 0;
+            let rackSpaceU = 0, liquidCoolingKw = 0, airCoolingKw = 0, electricalMw = 0;
+            for (const { item, points } of lines) {
+                const point = points[i];
+                const { activeUnits, powerMw, projectTag } = point;
+                power += powerMw;
+                if (item.utilityExempt) exempt += powerMw;
+                capex += point.capex;
+                const catalog = item.catalogItem;
+                const kind = item.typeOverride ?? catalog.category;
+                const { type, value } = point.capacity;
+                if (type) capacity[type] = (capacity[type] ?? 0) + value;
+                if (kind === 'Hdisk' || kind === 'Sdisk') diskPB[kind] += value;
+                rackSpaceU += (catalog.rackSpaceU ?? 0) * activeUnits;
+                liquidCoolingKw += (catalog.liquidCoolingCapacityKw ?? 0) * activeUnits;
+                airCoolingKw += (catalog.airCoolingCapacityKw ?? 0) * activeUnits;
+                electricalMw += catalog.electricalCapacityKw == null ? powerMw :
+                    catalog.electricalCapacityKw * activeUnits / 1000;
+                if (projectTag) {
+                    const project = projects.get(projectTag) ?? { powerMw: 0, capex: 0, quantity: 0 };
+                    project.powerMw += powerMw;
+                    project.capex += point.capex;
+                    project.quantity += activeUnits;
+                    projects.set(projectTag, project);
                 }
             }
-
-            // Calculate totals with baseline
-            const totalItPowerMw = itPowerMw + baselineIt;
-
-            // Cooling overhead calculation (from Excel)
-            // Mechanical load = (total IT power) * (cooling overhead - 1)
-            // Example: If overhead is 1.35 and IT is 10MW, mechanical = 3.5MW
-            const adjustedPowerMw = totalItPowerMw * coolingOverhead;
-            const mechanicalLoadMw = adjustedPowerMw - totalItPowerMw;
-
-            // Total facility power
-            const totalFacilityPowerMw = adjustedPowerMw;
-
-            // Available vs used power for new deployments
-            const usedPowerMw = itPowerMw;  // Only new deployments (not baseline)
-            const remainingPowerMw = availableForNewDeployments - usedPowerMw;
-
-            // Hourly calculation for utility cost
-            // Excel uses: Hours in quarter = 24 * 365.25 / 4 ≈ 2191.5
-            const hoursPerQuarter = 24 * 365.25 / 4;
-
-            // Utility cost = (adjusted power MW * 1000 kW/MW) * hours * rate
-            const energyKwh = (adjustedPowerMw * 1000) * hoursPerQuarter;
-            const utilityCost = energyKwh * currentRate;
-
+            const adjustedPowerMw = adjustedMwOverride ?? (power - exempt);
+            const utilityCost = adjustedPowerMw * 1000 * rate * (24 * 365 / 4) * (1 + cooling);
             return {
-                quarter: q,
-                year: qObj.year,
-                quarterNum: qObj.q,
-                itPowerMw,
-                baselineItPowerMw: baselineIt,
-                totalItPowerMw,
-                adjustedPowerMw,
-                mechanicalLoadMw,
-                totalFacilityPowerMw,
-                availablePowerMw: availableForNewDeployments,
-                usedPowerMw,
-                remainingPowerMw,
-                electricityRatePerKwh: currentRate,
-                utilityCost,
-                capex,
-                capacity,
-                projectBreakdown: Object.keys(projectBreakdown).length > 0 ? projectBreakdown : undefined
+                quarter, year, quarterNum: q, itPowerMw: power, totalItPowerMw: power,
+                baselineItPowerMw: legacyItLoadMw, adjustedPowerMw, mechanicalLoadMw,
+                totalFacilityPowerMw: power + mechanicalLoadMw, totalItCapacityMw,
+                availablePowerMw: totalItCapacityMw - legacyItLoadMw, usedPowerMw: power,
+                remainingPowerMw: totalItCapacityMw - power, electricityRatePerKwh: rate,
+                rackSpaceU, liquidCoolingKw, airCoolingKw, electricalMw,
+                utilityCost, capex, capacity, diskPB,
+                projectBreakdown: projects.size ? Object.fromEntries(projects) : undefined,
             };
         });
     }
