@@ -81,8 +81,8 @@ paths in [Upgrade](UPGRADE.md); do not edit previously applied SQL.
 
 `npm run build:standalone` generates the client, builds against a temporary
 migrated database, stages assets, migrations and engines, then bundles the
-seed and fixture. `scripts/packaging/after-pack.cjs` copies the server and
-seed into resources and filters engines by platform. `electron/main.cjs`
+seed and fixture. `scripts/packaging/after-pack.mjs` copies the server and
+seed into resources and filters engines by platform. `electron/main.mjs`
 starts the packaged server on loopback and waits for readiness. Development
 mode bypasses this startup path. Follow [PORTABILITY.md](../PORTABILITY.md)
 for package targets and launch checks; compilation alone is not desktop QA.
