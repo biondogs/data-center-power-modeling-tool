@@ -47,6 +47,11 @@ exemptions, activity masks, profiles and rates.
 
 - Valid old **planned** exclusive ends move back one quarter to become
   inclusive (`2026Q1` → `2025Q4`). Open ends and actual dates are not shifted.
+- The [legacy quarter repair](../prisma/migrations/20261216212000_legacy_quarters/migration.sql)
+  normalizes hyphenated and lowercase dates on plans, actuals and horizons.
+  It shifts only planned ends missed by the workbook migration. For example,
+  `2026-Q2` through exclusive `2026q4` becomes `2026Q2` through inclusive
+  `2026Q3`. Already converted ends stay unchanged.
 - Stored `cooling_overhead` values ≥ 1 lose 1 (`1.20` → `0.20`).
   Do not repeat either conversion manually.
 - The migration does not import V15 scenarios or populate quarterly rows
