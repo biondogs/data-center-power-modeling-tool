@@ -3,18 +3,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Design tokens. Every colour, radius and shadow in the UI comes from here.
- *
- * Surfaces: `background` is the canvas; `card`, `popover` and `sidebar` sit on it, separated by
- *   the `border` hairline rather than by shadow.
- * Accent: `primary` is the single accent (primary action, links, focus, active route).
- *   `selected` is its wash for the current nav item and selected rows.
- * Edges: `border` is decorative; `input` is the control edge and holds 3:1 against surfaces.
- * Charts: `chart-1..5` are categorical series colours, 3:1 against `card` in both themes.
- * Type: system UI. h1 24px, h2 18px, body 14px, caption 12px; numerals are tabular in tables.
- * Shape: one radius scale from `--radius` (controls 6px, dialogs 8px, cards 12px).
- */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

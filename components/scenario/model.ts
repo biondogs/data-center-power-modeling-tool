@@ -7,12 +7,9 @@ import { TimeUtils } from "@/lib/engine/time";
 import type { ScenarioWithDetails } from "@/lib/services/projection";
 import { formatMw, formatNumber, formatPercent, formatQuarterRange, plural } from "./format";
 
-// Pure view-model helpers for the scenario workspace: no React, no I/O.
-
 export type WorkspaceSite = ScenarioWithDetails["sites"][number];
 export type WorkspaceLine = WorkspaceSite["lineItems"][number];
 
-/** What the engine assumes when a scenario has no row for an assumption. */
 export const ASSUMPTION_FALLBACKS = { cooling_overhead: 0.2, inflation_rate: 0.1, purchase_lead_quarters: 1 } as const;
 export type AssumptionKey = keyof typeof ASSUMPTION_FALLBACKS;
 
@@ -61,7 +58,6 @@ export function sortLines(lines: readonly WorkspaceLine[]): WorkspaceLine[] {
 
 export type QuarterRun = { start: string; end: string };
 
-/** Contiguous runs of a sorted quarter list. */
 export function quarterRuns(sorted: readonly string[]): QuarterRun[] {
     const runs: QuarterRun[] = [];
     for (const quarter of sorted) {
@@ -76,7 +72,6 @@ export const describeRuns = (runs: readonly QuarterRun[]) =>
     runs.map((run) => formatQuarterRange(run.start, run.end)).join(", ");
 
 export type LineSchedule = {
-    /** How the schedule is stored: an explicit quarter set, a start/end range, or neither. */
     kind: "quarters" | "range" | "unscheduled";
     /** One flag per horizon quarter. */
     active: boolean[];

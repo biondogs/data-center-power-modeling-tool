@@ -15,7 +15,6 @@ export const formatNumber = (value: number, digits = 0) => FIXED[digits].format(
 
 export const formatMw = (value: number, digits: 2 | 3 = 2) => `${formatNumber(value, digits)} MW`;
 
-/** Thousands of dollars, the workbook's reporting unit. */
 export const formatK = (dollars: number) => `$${formatNumber(dollars / 1000, 1)}K`;
 
 export const formatRate = (perKwh: number) => `$${formatNumber(perKwh, 4)}/kWh`;
@@ -23,7 +22,6 @@ export const formatRate = (perKwh: number) => `$${formatNumber(perKwh, 4)}/kWh`;
 export const formatPercent = (fraction: number) =>
     Number.isFinite(fraction) ? `${formatNumber(fraction * 100)}%` : "no limit set";
 
-/** Server counts allow fractions (4.5 servers is half a block more than 4). */
 export const formatQuantity = (value: number) => QUANTITY.format(clean(value));
 
 export const formatQuarterRange = (start: string, end: string) => (start === end ? start : `${start} to ${end}`);
@@ -31,7 +29,6 @@ export const formatQuarterRange = (start: string, end: string) => (start === end
 export const plural = (count: number, one: string, many = `${one}s`) =>
     `${QUANTITY.format(count)} ${count === 1 ? one : many}`;
 
-/** A change with its direction spelled out, so sign is never carried by colour alone. */
 export function formatDelta(value: number, format: (magnitude: number) => string): string {
     const rounded = clean(value);
     if (rounded === 0) return "no change";

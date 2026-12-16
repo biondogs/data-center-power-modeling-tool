@@ -27,8 +27,6 @@ export function ExportScenarioButton({
 }: ExportScenarioButtonProps) {
   const { run, pending, feedback } = useMutation();
   const handleCsvExport = () => {
-    // 1. Flatten Data
-    // Format: Site, Quarter, IT_MW, Adj_MW, Cost, Capex, GPU_Count
     const rows = [
       ["Site", "Quarter", "IT Power (MW)", "Adj Power (MW)", "Utility Cost ($)", "Capex ($)", "GPU Count"],
     ];
@@ -49,12 +47,10 @@ export function ExportScenarioButton({
       });
     }
 
-    // 2. Convert to CSV
     const csvContent =
       "data:text/csv;charset=utf-8," +
       rows.map((e) => e.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(",")).join("\n");
 
-    // 3. Download
     const encodedUri = encodeURI(csvContent).replaceAll("#", "%23");
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);

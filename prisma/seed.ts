@@ -21,7 +21,6 @@ function loadFixture(): Fixture {
     return JSON.parse(fs.readFileSync(file, 'utf8'))
 }
 
-/** Pure mapping from the workbook fixture to database row shapes. */
 export function buildV15(fixture: Fixture, planned: boolean) {
     const { quarters, assumptions, catalog, sites } = fixture
     const lastQuarter = quarters[quarters.length - 1]

@@ -7,7 +7,6 @@ const { quarters, assumptions } = fixture;
 const settings = { horizonStart: quarters[0], horizonEnd: quarters[quarters.length - 1] };
 const seeded = buildV15(fixture, false);
 
-// Site rows the way the app loads them: stored columns, profiles, rates, lines with catalog and activities.
 const siteInputs: SiteInput[] = seeded.sites.map(({ site, profiles, rates, lineItems }) => ({
     ...site,
     profiles,
