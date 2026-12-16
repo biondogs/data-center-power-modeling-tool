@@ -1,449 +1,88 @@
-# Developer Guide — Data Center Capacity & Power Modeling Tool
+# Developer guide
 
-> Comprehensive reference for developers working on the codebase.
+Follow [Installation](INSTALL.md) for a local database. Use a disposable
+copy for mutation tests. See [Architecture](ARCHITECTURE.md) for the model
+and [AGENTS.md](../AGENTS.md) for the public action signatures.
 
----
+## Change the right layer
 
-## Table of Contents
+- **Reads:** keep Prisma access in `lib/services/data.ts`. Update the shared
+  include and `toSiteInput` in `lib/services/projection.ts` together. Keep
+  that mapping free of runtime database imports; clients also use the types.
+- **Writes:** define input validation in `lib/schemas.ts`, implement a typed
+  async action in the appropriate `"use server"` module under `lib/actions/`,
+  then export through `index.ts`. Keep `shared.ts` internal. Reuse its
+  transaction helpers for rules common to normal edits and what-if batches.
+- **Responses:** handle `ActionResult` by checking `success`, then `data`
+  or `error` and optional dotted `fieldErrors`. `createScenario` takes
+  `FormData` and redirects on success, outside the database catch block.
+  Other edits use IDs and typed inputs. Catalog bulk deletion may succeed
+  with per-item failures; inspect `data.failed`.
+- **Refresh:** after a successful write, `revalidateScenario` covers dashboard,
+  list, comparison and detail. `revalidateCatalog` covers catalog and the
+  root layout because hardware is shared. Exports are reads: format `2.0`
+  includes inputs and actuals, not migration history or a restore endpoint.
+- **UI:** server pages supply data to interactive client components. Keep
+  validation feedback and pending state visible. Use `components/ui/` and
+  the theme in `app/globals.css`. Do not duplicate calculation logic in charts.
 
-- [Project Overview](#project-overview)
-- [Architecture](#architecture)
-- [Development Workflow](#development-workflow)
-- [Server Actions & Error Handling](#server-actions--error-handling)
-- [Validation with Zod](#validation-with-zod)
-- [Calculation Engine](#calculation-engine)
-- [Testing](#testing)
-- [Component Patterns](#component-patterns)
-- [Database & Migrations](#database--migrations)
-- [Docker](#docker)
-- [Troubleshooting](#troubleshooting)
+## Contracts worth testing
 
----
+| Action input | Stored key | Default and range |
+| --- | --- | --- |
+| `coolingOverhead` | `cooling_overhead` | 0.20; fraction 0–1, cost only |
+| `inflationRate` | `inflation_rate` | 0.10; fraction 0–1, automatic prices |
+| `purchaseLeadQuarters` | `purchase_lead_quarters` | 1; integer 0–8 |
 
-## Project Overview
+The UI converts percentages to fractions. Blank creation sets all three
+and `2024Q1`–`2028Q4` explicitly; the schema alone defaults the end to
+`2026Q4`. The fixture seed writes only cooling and inflation; the projector
+defaults the lead to one. Do not infer missing assumptions from the UI alone.
 
-**Stack:** Next.js 16.1.1 (canary), React 19, TypeScript 5, Prisma 6, SQLite, Tailwind CSS v4, shadcn/ui, Vitest, Recharts
+For line edits, omitting `activeQuarters` preserves the mask, supplying an
+array replaces it, and `[]` restores range semantics. Planned quantities
+must be positive on input; the imported zero row is not a new-line default.
+Actual counts are nullable nonnegative integers. Preserve zero overrides.
 
-**What it does:** Plans and models power consumption, hardware capacity, and costs across multiple data center sites over quarterly time horizons.
+`WhatIfEngine.applyChanges` computes on copies. When changing a scalar in a
+preview, account for authoritative profile and rate rows. The dialog mirrors
+IT-limit propagation and automatic inflation before computing impact.
+`applyWhatIf` validates the original changes, checks site and line membership,
+and writes in order in one transaction. Test cancellation, rollback on a bad
+later change and agreement between preview and the reloaded plan.
 
-**Key entities:**
-- **CatalogItem** — Hardware definitions (GPU/CPU/Storage) with power, cost, capacity, cooling requirements
-- **LineItem** — Hardware deployments with quantity, timeline, and project tag
-- **Site** — Data center with IT/electrical/cooling/rack capacity baselines
-- **Scenario** — Collection of sites, assumptions, and deployments with a shared timeline
-- **Assumption** — Global parameters (cooling overhead, inflation rate)
+## Verify a change
 
----
-
-## Architecture
-
-### Data Flow
-
-```
-User Action → Server Action (lib/actions.ts) → Prisma write → revalidatePath()
-                                                              ↓
-Page Re-render → Server fetches data → Engine computes → Client displays
-```
-
-### Server/Client Boundary
-
-- **Pages** (`app/**/page.tsx`) — Server Components by default
-- **Components** (`components/`) — Client Components with `"use client"`
-- **Server Actions** (`lib/actions.ts`) — `"use server"` at file level
-- **NEVER** import a server component into a client component
-
-### Directory Structure
-
-```
-app/                    # Next.js App Router
-  layout.tsx            # Root layout, sidebar, theme
-  page.tsx              # Dashboard
-  scenarios/page.tsx    # Scenario list
-  scenarios/[id]/page.tsx  # Scenario detail
-  scenarios/compare/    # Multi-scenario comparison
-  catalog/page.tsx      # Hardware catalog
-
-components/
-  ui/                   # 22 shadcn/ui primitives
-  layout/AppSidebar.tsx # Sidebar navigation
-  dashboard/            # DashboardView, ScenarioAggregateChart
-  scenario/             
-    ScenarioView.tsx    # Main scenario orchestrator (composed of sub-components)
-    ScenarioHeader.tsx  # Header with name/description + What-If/Export
-    ScenarioTabBar.tsx  # 9-tab navigation + site selector
-    PlanAnalysisReportsTabs.tsx  # Plan/Analysis/Reports tabs
-    ProjectTimelineSitesTabs.tsx # Projects/Timeline/Sites tabs
-    CapacityHistorySettingsTabs.tsx # Capacity/History/Settings tabs
-    PowerChart.tsx      # Per-site power projection (Recharts)
-    ReportTable.tsx     # Quarterly data table
-    ScenarioSummaryReport.tsx # Cross-site aggregated report
-    SitePlanEditor.tsx  # Per-site line item table with add/edit
-    AddLineItemDialog.tsx / EditLineItemDialog.tsx # Line item forms
-    CreateScenarioDialog.tsx # New scenario form
-    DeleteScenarioButton.tsx # Confirmation + delete
-    ExportScenarioButton.tsx # CSV / print / JSON export
-    CapacityGauge.tsx   # Circular SVG utilization gauge
-    CapacityAlertPanel.tsx # Constraint analysis panel
-    WhatIfWrapper.tsx   # WhatIfDialog wrapper
-  catalog/              # CatalogList, CatalogDialog
-
-lib/
-  actions.ts            # Server actions (mutations)
-  db.ts                 # Prisma client singleton
-  schemas.ts            # Zod validation schemas
-  useServerAction.ts    # ActionResult type + hook
-  services/data.ts      # Query helpers
-
-lib/engine/             # Pure calculation engine (no I/O)
-  projector.ts          # Quarterly power/capex projection per line item
-  aggregator.ts         # Site-level aggregation with cooling, utility costs
-  capacity.ts           # Capacity analysis, constraint detection
-  whatif.ts             # What-if scenario simulation
-  time.ts               # Quarter parsing, range generation
-  project.ts            # Project tag grouping + metrics
-  timeline.ts           # Gantt-style timeline generation
-
-prisma/
-  schema.prisma         # Database schema
-  seed.ts               # Development seed data
-  migrations/           # Migration history
+```sh
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
 ```
 
----
-
-## Development Workflow
-
-### Local Setup
-
-```bash
-npm install
-npx prisma generate
-npx prisma migrate dev
-npx prisma db seed
-npm run dev      # http://localhost:3000
-```
-
-### Common Commands
-
-```bash
-npm run dev           # Start development server
-npm run build         # Production build
-npm start             # Start production server
-npm run lint          # ESLint
-npm run test          # Run all tests (Vitest)
-npm run test:watch    # Watch mode
-npx prisma studio     # Database GUI
-npx tsc --noEmit      # TypeScript type check
-```
-
-### Pre-Commit Hook
-
-The project uses Husky with a pre-commit hook that runs:
-1. `npm run lint` — ESLint
-2. `npx tsc --noEmit` — TypeScript check
-3. `npm run test` — Vitest
-
-To skip the hook (not recommended): `git commit --no-verify`
-
----
-
-## Server Actions & Error Handling
-
-### ActionResult Pattern
-
-All server actions in `lib/actions.ts` return `ActionResult<T>`:
-
-```typescript
-export type ActionResult<T = void> = {
-    success: boolean;
-    error?: string;
-    data?: T;
-};
-```
-
-**Example server action:**
-
-```typescript
-export async function addLineItem(siteId: string, data: {...}): Promise<ActionResult> {
-    try {
-        const item = await prisma.lineItem.create({ data: { siteId, ...data } });
-        revalidatePath(`/scenarios/${scenarioId}`);
-        return { success: true, data: item };
-    } catch (e) {
-        console.error('[addLineItem] Error:', e);
-        const msg = e instanceof Error ? e.message : 'Failed to add line item';
-        return { success: false, error: msg };
-    }
-}
-```
-
-**Example client usage:**
-
-```tsx
-async function onSubmit(formData: FormData) {
-    setLoading(true);
-    setError(null);
-    try {
-        const result = await addLineItem(siteId, {...});
-        if (result.success) {
-            setOpen(false);
-        } else {
-            setError(result.error || 'An unexpected error occurred');
-        }
-    } catch (e) {
-        setError(e instanceof Error ? e.message : 'An unexpected error occurred');
-    } finally {
-        setLoading(false);
-    }
-}
-```
-
-### Current Server Actions
-
-| Action | Description |
-|--------|-------------|
-| `createScenario(formData)` | Create new scenario |
-| `updateScenario(id, data)` | Update scenario metadata |
-| `deleteScenario(id)` | Delete scenario with cascade |
-| `createSite(scenarioId, data)` | Add site to scenario |
-| `updateSite(id, data)` | Update site settings |
-| `deleteSite(id)` | Remove site from scenario |
-| `addLineItem(siteId, data)` | Add deployment line item |
-| `updateLineItem(id, data)` | Update deployment |
-| `deleteLineItem(id)` | Remove deployment |
-| `updateActuals(id, data)` | Update actual spend tracking |
-| `createCatalogItem(data)` | Add hardware to catalog |
-| `updateCatalogItem(id, data)` | Update catalog entry |
-| `deleteCatalogItem(id)` | Remove catalog entry |
-| `updateScenarioAssumptions(scenarioId, data)` | Update global assumptions |
-
----
-
-## Validation with Zod
-
-Server-side validation schemas live in `lib/schemas.ts`. Each entity has:
-- A **Zod schema** for data validation
-- A **FormData parser** for form submissions
-
-```typescript
-import { lineItemSchema } from '@/lib/schemas';
-
-// Validate before database write
-const parsed = lineItemSchema.safeParse(formData);
-if (!parsed.success) {
-    return { success: false, error: 'Invalid input' };
-}
-```
-
----
-
-## Calculation Engine
-
-The engine (`lib/engine/`) contains **pure functions** with no I/O. All inputs are Prisma model types; outputs are projection data.
-
-### Pipeline
-
-```
-Projector.projectLineItem()  → ProjectedPoint[] (quarterly power, capex, capacity per item)
-     ↓
-Aggregator.aggregateSite()   → SiteProjection[] (baseline + cooling + utility costs per quarter)
-     ↓
-CapacityAnalyzer.analyzeSiteCapacity() → SiteCapacityStatus (constraints, warnings, critical alerts)
-```
-
-### Key Formulas
-
-```typescript
-// Per item per quarter
-powerMw = (activeUnits * powerKw) / 1000
-capex = isDeploymentQuarter ? (quantity * cost) : 0
-
-// Per site per quarter
-adjustedPowerMw = totalItPowerMw * (1 + coolingOverhead)
-mechanicalLoadMw = adjustedPowerMw * (coolingOverhead / (1 + coolingOverhead))
-utilityCost = adjustedPowerMw * 1000 * 2160 * electricityRatePerKwh * (1 + inflation)^(quarterOffset/4)
-remainingPowerMw = totalItCapacityMw - totalItPowerMw
-```
-
-### Quarter Format
-
-Quarters use `YYYYQN` format (e.g., `2024Q1`). **No hyphens.** The parser rejects `2024-Q1`.
-
-### Engine Modules
-
-- **projector.ts** — `Projector.projectLineItem(item, settings)` → `ProjectedPoint[]`
-- **aggregator.ts** — `Aggregator.aggregateSite(site, assumptions, settings)` → `SiteProjection[]`
-- **capacity.ts** — `CapacityAnalyzer.analyzeSiteCapacity(site, projections, threshold)` → `SiteCapacityStatus`
-- **whatif.ts** — `WhatIfEngine.applyChanges(site, assumptions, scenario, settings)` → `WhatIfResult`
-- **time.ts** — `TimeUtils.parse()`, `TimeUtils.toIndex()`, `TimeUtils.generateRange()`
-
----
-
-## Testing
-
-### Running Tests
-
-```bash
-npm run test          # All tests
-npm run test:watch    # Watch mode
-```
-
-### Test Structure
-
-Tests use Vitest and mock Prisma:
-
-```typescript
-vi.mock('@/lib/db', () => ({
-    prisma: { /* mock Prisma client */ },
-}));
-```
-
-**Test files:**
-- `lib/engine/engine.test.ts` — Core engine tests (TimeUtils, Projector, Aggregator)
-- `lib/engine/features.test.ts` — Feature-specific tests (CapacityAnalyzer, ProjectAggregator, TimelineEngine, WhatIfEngine) including edge cases
-- `lib/actions.catalog.test.ts` — Catalog CRUD actions
-- `lib/actions.export.test.ts` — Export functionality
-- `lib/actions.realtime.test.ts` — Revalidation and real-time updates
-
-### Edge Case Test Coverage
-
-`lib/engine/features.test.ts` includes comprehensive edge case coverage:
-
-| Engine | Edge Cases Tested |
-|--------|-------------------|
-| **CapacityAnalyzer** | Zero capacity site, zero baseline power, cooling/rack limits, multi-quarter load variation, missing assumptions, empty line items |
-| **ProjectAggregator** | Empty items array, all unassigned items, mixed assigned/unassigned, multi-site project aggregation, missing catalog references |
-| **TimelineEngine** | Empty items, overlapping timelines, same timestamps, extreme quarter ranges, unknown categories, start-only items, lane ordering |
-| **WhatIfEngine** | Invalid change type, sequential changes, zero impact (no changes), empty catalog, excluded current item, alternative suggestions |
-
-These tests ensure robustness against invalid inputs, boundary conditions, and unexpected data states.
-
-### Writing Engine Tests
-
-Engine tests should be pure — no I/O, no mocks needed:
-
-```typescript
-import { Projector } from './projector';
-import { Aggregator } from './aggregator';
-import { CapacityAnalyzer } from './capacity';
-
-const cat = createMockCatalogItem({ powerKw: 12.5, cost: 250000 });
-const item = createMockLineItem(cat, { quantity: 10 });
-const result = Projector.projectLineItem(item, { horizonStart: '2024Q1', horizonEnd: '2028Q4' });
-```
-
----
-
-## Component Patterns
-
-### Forms
-
-- React Hook Form + Zod validation in dialog components
-- Submit handlers: `async onSubmit(formData: FormData)`
-- Always include loading states: `disabled={loading}`
-- Always include error handling: `setError()` + conditional `<Alert>` display
-
-### CapacityGauge
-
-Circular gauge component with trend indicators:
-
-```tsx
-<CapacityGauge value={0.75} label="Power Utilization" size="lg" trend="up" />
-```
-
-- `trend` prop: `"up" | "down" | "stable"` — shows ▲▼● indicator
-- Color coding: green (<60%), amber (60-75%), orange (75-90%), red (≥90%)
-- Accessible: `role="img"`, `aria-label`, `aria-describedby`
-
-### Responsive Design
-
-- `hidden md:block` for hiding elements on mobile
-- `md:w-64 lg:w-72` for sidebar width
-- Tailwind v4: configuration via `@theme` in `app/globals.css` (no `tailwind.config.ts`)
-
----
-
-## Database & Migrations
-
-### Schema
-
-```prisma
-CatalogItem   // Hardware definitions
-LineItem      // Deployments
-Site          // Data center sites
-Scenario      // Scenarios
-Assumption    // Global parameters
-```
-
-### Migration Commands
-
-```bash
-npx prisma generate         # Generate Prisma client
-npx prisma migrate dev      # Create and apply migration (dev)
-npx prisma migrate deploy   # Apply pending migrations (prod)
-npx prisma migrate reset    # Reset database (dev)
-npx prisma db seed          # Seed development data
-npx prisma studio           # Database GUI
-```
-
-### Seed Script
-
-`prisma/seed.ts` creates:
-- 8 catalog items (GPUs, CPUs, storage)
-- 1 scenario ("Caxa")
-- 3 sites (Virginia, Oregon, Nevada)
-- 10 line items across all sites
-- 2 assumptions (cooling overhead, inflation rate)
-
-The seed script is **idempotent** — it clears existing data before seeding.
-
----
-
-## Docker
-
-```bash
-npm run docker:up     # Start web + adminer
-npm run docker:build  # Rebuild image
-npm run docker:down   # Stop containers
-```
-
-### docker-compose.yml
-
-- **web** — Next.js on port 3000 (node:22-alpine, standalone output)
-- **adminer** — Database GUI on port 8080
-- **Volumes** — `prisma:/app/prisma` for database persistence
-
----
-
-## Troubleshooting
-
-### Common Issues
-
-| Problem | Solution |
-|---------|----------|
-| Stale TypeScript errors | `rm -rf .next node_modules/.cache tsconfig.tsbuildinfo` |
-| Prisma client out of sync | `npx prisma generate` after schema changes |
-| Data not updating after mutation | Check `revalidatePath()` is called in the server action |
-| SQLite database locked | Stop dev server, delete `prisma/dev.db`, run `npx prisma migrate dev` |
-| Tailwind styles missing | Check `app/globals.css` for `@theme` variables |
-| Server action throws | Check `lib/actions.ts` — all actions now return `ActionResult` |
-
-### Gotchas
-
-1. **Prisma singleton:** `lib/db.ts` uses `globalForPrisma.prisma` to prevent multiple instances in hot reload
-2. **Quarter format:** `2024Q1` not `2024-Q1` — hyphens are rejected
-3. **Server/client boundary:** Can't import server components into client components
-4. **revalidatePath:** Must call after every mutation or data stays stale
-5. **Tailwind v4:** No `tailwind.config.ts` — use `@theme` in CSS
-6. **SQLite:** Database at `prisma/dev.db` — use migrations for schema changes
-7. **Path aliases:** `@/components` → `components/`, `@/lib` → `lib/`
-
----
-
-## Contributing
-
-1. Create a feature branch from `master`
-2. Make changes following existing patterns
-3. Run `npx tsc --noEmit` and `npm run test` before committing
-4. The pre-commit hook will also run lint, type check, and tests
-5. Update relevant documentation in `docs/`
+Use `npm run test:watch` for iteration. Vitest defaults to Node with `@/`
+mapped to the repository root. Pair engine changes with focused tests for
+quarter boundaries, gaps, zero limits, overrides or price steps. Exercise
+validation, persistence and revalidation in action tests. For visible
+changes, open the affected page and verify saved state after a reload.
+
+`lib/engine/golden.test.ts` compares each site and total across all 20
+quarters against cached workbook outputs. `seed-parity.test.ts` checks
+`buildV15` mapping and endpoint quarters, not an installed database.
+See [Model specification](MODEL_SPEC.md) for independent workbook verification.
+Do not rewrite expected values to accommodate a regression.
+
+## Schema and desktop changes
+
+Create new migrations with `npx prisma migrate dev` only against a disposable
+development database. Stop if prompted to reset. Regenerate types with
+`npx prisma generate`. Test fresh and upgraded copies using both migration
+paths in [Upgrade](UPGRADE.md); do not edit previously applied SQL.
+
+`npm run build:standalone` generates the client, builds against a temporary
+migrated database, stages assets, migrations and engines, then bundles the
+seed and fixture. `scripts/packaging/after-pack.cjs` copies the server and
+seed into resources and filters engines by platform. `electron/main.cjs`
+starts the packaged server on loopback and waits for readiness. Development
+mode bypasses this startup path. Follow [PORTABILITY.md](../PORTABILITY.md)
+for package targets and launch checks; compilation alone is not desktop QA.

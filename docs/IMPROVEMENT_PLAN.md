@@ -633,7 +633,7 @@ volumes:
 **Acceptance criteria:**
 - [ ] Docker uses named volume
 - [ ] Database persists across container restarts
-- [ ] `npm run docker:up` still works
+- [ ] Verify Docker startup with `npm run docker:run` (the originally proposed `docker:up` script does not exist). [Use only disposable data](INSTALL.md#docker-limitations): the entrypoint reseeds on every start.
 
 **Estimated effort:** 15 min
 

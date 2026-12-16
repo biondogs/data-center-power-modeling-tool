@@ -1,321 +1,103 @@
-# User Guide — Data Center Capacity & Power Modeling Tool
-
-> Step-by-step guide for modeling data center power, capacity, and costs across multiple sites.
-
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Getting Started](#getting-started)
-- [The Dashboard](#the-dashboard)
-- [Working with Scenarios](#working-with-scenarios)
-- [Managing Sites](#managing-sites)
-- [Hardware Catalog](#hardware-catalog)
-- [Deployment Planning](#deployment-planning)
-- [What-If Analysis](#what-if-analysis)
-- [Capacity Gauges](#capacity-gauges)
-- [Exporting Data](#exporting-data)
-- [Understanding Results](#understanding-results)
-
----
-
-## Overview
-
-This tool helps you plan and model data center capacity across multiple sites and timelines. You can:
-
-- **Create scenarios** with custom time horizons (quarterly granularity)
-- **Add data center sites** with power, cooling, and rack capacity limits
-- **Deploy hardware** from a catalog of GPU, CPU, and storage equipment
-- **Model costs** including power, cooling, utility, and capital expenditure
-- **Compare scenarios** side by side
-- **Analyze capacity** constraints and receive alerts when approaching limits
-
-### Key Concepts
-
-| Term | Description |
-|------|-------------|
-| **Scenario** | A collection of sites, assumptions, and deployments with a shared timeline |
-| **Site** | A data center with power, cooling, electrical, and rack capacity |
-| **Catalog Item** | A hardware type (GPU, CPU, storage) with power draw, cost, and capacity specs |
-| **Line Item** | A deployment of a specific quantity of hardware at a site during a time range |
-| **Quarter** | Time periods in `YYYYQN` format (e.g., `2024Q1`, `2025Q3`) |
-| **Cooling Overhead** | Multiplier for cooling power required per kW of IT load (default: 35%) |
-| **Inflation Rate** | Annual rate applied to utility costs over time (default: 2%) |
-
----
-
-## Getting Started
-
-### First Time Setup
-
-1. **Open the application** at `http://localhost:3000` (or your deployment URL)
-2. You'll land on the **Dashboard** showing summary statistics
-3. Click **"Create Scenario"** in the sidebar or the + button on the scenarios page
-
-### Creating Your First Scenario
-
-1. Click **"+ New Scenario"** 
-2. Fill in:
-   - **Name** — e.g., "2025 GPU Deployment Plan"
-   - **Description** — Brief explanation of the scenario
-   - **Start Quarter** — When planning begins (e.g., `2025Q1`)
-   - **End Quarter** — Planning horizon (e.g., `2032Q4`)
-3. Click **Create**
-4. You'll be taken to the scenario detail page
-
----
-
-## The Dashboard
-
-The dashboard provides a high-level overview:
-
-- **Total Scenarios** — Number of active scenarios
-- **Total Sites** — Data centers across all scenarios
-- **Total Deployments** — Hardware deployments planned
-- **Peak Power** — Maximum projected power across all scenarios
-- **Scenario Aggregate Chart** — Combined power utilization over time
-
----
-
-## Working with Scenarios
-
-### Scenario List
-
-Navigate to **Scenarios** in the sidebar to see all scenarios:
-- **Name** — Scenario title
-- **Sites** — Number of data centers
-- **Deployments** — Total line items
-- **Peak Power** — Highest projected power across all sites
-- **Actions** — View, Compare, Export, Delete
-
-### Viewing a Scenario
-
-Click a scenario name to open the detail page:
-
-**Top section:**
-- Scenario metadata (name, description, timeline)
-- Global assumptions (cooling overhead, inflation rate)
-- Actions: What-If Analysis, Export, Delete
-
-**Tabbed Interface (9 tabs):**
-- **Plan** — Site deployment editor (add/modify line items with catalog picker)
-- **Analysis** — Power charts showing IT power, adjusted power, and capacity over time (Recharts)
-- **Reports** — Quarterly data tables per site with power/capex/utility breakdown
-- **Projects** — Project portfolio view grouped by `projectTag` with per-project metrics
-- **Timeline** — Gantt-style deployment timeline with lanes by project
-- **Sites** — Multi-site aggregate comparison across all sites in the scenario
-- **Capacity** — Constraint analysis with alert thresholds (OK/Warning/Critical)
-- **History** — Actual deployment tracking vs. planned
-- **Settings** — Scenario & site configuration (assumptions, capacity limits)
-
-**Site sections (one per site, within each tab):**
-- Site name and capacity limits
-- Power chart showing IT power, adjusted power, and capacity over time
-- Line items table with all deployments
-- Capacity gauges for power, cooling, electrical, and rack utilization
-
-### Editing Scenario Settings
-
-Click the settings gear icon to update:
-- **Name** and **Description**
-- **Horizon Start/End** quarters
-- **Cooling Overhead** (default: 0.35 = 35% cooling power per kW IT load)
-- **Inflation Rate** (default: 0.02 = 2% annual)
-
-### Comparing Scenarios
-
-Navigate to **Scenarios → Compare**:
-- Select multiple scenarios
-- View side-by-side power projections
-- Compare total costs and capacity utilization
-
-### Deleting a Scenario
-
-⚠️ **Warning:** This permanently deletes the scenario, all sites, all line items, and all assumptions. A confirmation dialog is shown before deletion.
-
----
-
-## Managing Sites
-
-### Adding a Site
-
-In the scenario detail page, click **"+ Add Site"**:
-1. **Name** — e.g., "Site A: Virginia"
-2. **IT Capacity (MW)** — Total IT load the site can support
-3. **Electrical Capacity (MW)** — Electrical infrastructure limit
-4. **Liquid Cooling (kW)** — Liquid cooling capacity
-5. **Air Cooling (kW)** — Air cooling capacity
-6. **Electricity Rate ($/kWh)** — Local power cost
-7. **Inflation Rate** — Site-specific inflation (falls back to scenario default)
-8. **Rack Space (U)** — Total rack units available
-9. **Baseline Power** — Existing baseline IT/mechanical load
-
-### Editing Site Settings
-
-Click the settings icon next to the site name to modify capacity and cost parameters.
-
-### Deleting a Site
-
-⚠️ Removes the site and all its line items. Confirm in the dialog.
-
----
-
-## Hardware Catalog
-
-The catalog is a shared library of hardware types available across all scenarios.
-
-### Browsing the Catalog
-
-Navigate to **Catalog** in the sidebar:
-- **Name** — Hardware name (e.g., "H100-8")
-- **Category** — GPU, CPU, or Storage
-- **Power** — Power draw in kW
-- **Cost** — Unit cost
-- **Cooling** — Liquid and air cooling requirements
-- **Rack Space** — Units of rack space required
-
-### Adding Hardware
-
-Click **"+ Add Hardware"**:
-1. **Name** — Unique identifier (e.g., "H100-8")
-2. **Category** — GPU, CPU, Storage, or Network
-3. **Vendor** — Manufacturer (e.g., Dell, HPE)
-4. **Model** — Model number
-5. **Power (kW)** — Total power draw per unit
-6. **Cost** — Unit acquisition cost
-7. **Capacity Type** — What this provides (GPU, CPU, Storage)
-8. **Capacity Value** — How much capacity per unit
-9. **Rack Space (U)** — Rack units per unit
-10. **Liquid/Air Cooling** — Split of cooling requirements
-
-### Deleting Hardware
-
-⚠️ Cannot delete hardware that is referenced by active line items. Delete dependent deployments first.
-
----
-
-## Deployment Planning
-
-### Adding a Deployment
-
-In a site section, click **"+ Add Deployment"**:
-1. **Hardware** — Select from the catalog
-2. **Quantity** — Number of units
-3. **Start Quarter** — When deployment begins (e.g., `2025Q2`)
-4. **End Quarter** — Optional end of service life
-5. **Project Tag** — Optional grouping label (e.g., "GPU-Scale-Up")
-
-### Editing a Deployment
-
-Click the edit icon on any line item to modify quantity, timeline, or project tag.
-
-### Deployments Table
-
-| Column | Description |
-|--------|-------------|
-| Hardware | Catalog item name |
-| Qty | Number of units |
-| Start | Deployment start quarter |
-| End | End quarter (blank = indefinite) |
-| Power | IT power contribution (MW) |
-| Capex | Capital expenditure |
-| Tag | Project grouping |
-
----
-
-## What-If Analysis
-
-Use what-if analysis to evaluate the impact of changes before committing:
-
-1. **Open the What-If dialog** — Click the lightning bolt (⚡) button in the scenario header
-2. **Add hypothetical deployments** — Select catalog item, quantity, site, and quarter range
-3. **Modify existing deployments** — Adjust quantities, start/end quarters
-4. **Adjust assumptions** — Temporarily change cooling overhead or inflation rate
-4. **Test capacity limits** — See how different site capacity limits affect constraints
-5. **See projected impact** — Real-time deltas for peak power, total capex, utility costs
-6. **Compare against base scenario** — Original data overlaid on updated charts
-7. **Export analysis** — Download JSON with changes, projections, and deltas
-
-The What-If dialog has tabs for each change type (Add Item, Modify, Assumptions, Capacity) and shows an impact summary panel with key metrics.
-
----
-
-## Capacity Gauges
-
-Each site displays **four capacity gauges** with color-coded utilization:
-
-| Gauge | What It Measures |
-|-------|-----------------|
-| **Power** | IT power vs. total IT capacity |
-| **Cooling** | Cooling load vs. cooling capacity |
-| **Electrical** | Electrical load vs. electrical capacity |
-| **Rack Space** | Used rack units vs. total |
-
-### Color Coding
-
-- 🟢 **Green** — Below 60% (Healthy)
-- 🟡 **Yellow** — 60–75% (Moderate)
-- 🟠 **Orange** — 75–90% (Warning)
-- 🔴 **Red** — ≥90% (Critical)
-
-### Trend Indicators
-
-Each gauge shows a trend arrow indicating quarter-over-quarter change:
-- ▲ **Up** — Utilization increasing
-- ▼ **Down** — Utilization decreasing
-- ● **Stable** — Little change
-
----
-
-## Exporting Data
-
-### Export Single Scenario
-
-Click **Export** on a scenario:
-- Downloads a CSV with all deployments and projections
-
-### Export All Scenarios
-
-From the scenarios list, click **Export All**:
-- Downloads all scenarios as a combined CSV
-
----
-
-## Understanding Results
-
-### Power Chart
-
-Each site shows a line chart over time with:
-- **IT Power** — Baseline + deployed hardware power
-- **Adjusted Power** — IT power + cooling overhead
-- **Capacity Limit** — Horizontal line at site's IT capacity
-- **Baseline** — Pre-existing power load
-
-### Key Metrics
-
-| Metric | Formula |
-|--------|---------|
-| **IT Power** | Σ(line items × powerKw) + baseline |
-| **Adjusted Power** | IT Power × (1 + cooling overhead) |
-| **Cooling Load** | Adjusted Power × cooling overhead / (1 + cooling overhead) |
-| **Utility Cost** | Adjusted Power × 1000 × 2160h × rate × (1 + inflation)^(quarters/4) |
-| **Remaining Power** | IT Capacity − IT Power |
-
-### Alerts
-
-When capacity exceeds thresholds, alerts appear:
-- **Warning** — Approaching capacity (75–90%)
-- **Critical** — At or over capacity (≥90%)
-- Alerts suggest actions like deferring deployments or expanding capacity
-
----
-
-## Tips & Best Practices
-
-1. **Start with the catalog** — Define all hardware types before creating scenarios
-2. **Use project tags** — Group related deployments for easier tracking
-3. **Set realistic baselines** — Include existing power draw for accurate remaining capacity
-4. **Model in phases** — Create separate scenarios for different deployment strategies
-5. **Check cooling requirements** — Liquid vs. air cooling affects total capacity differently
-6. **Use what-if analysis** — Test changes before committing to a scenario
+# Planning with DC Power Modeler
+
+## Start a plan
+
+1. In **Scenarios**, choose **Clone** beside a plan to test an alternative.
+   This copies the horizon, assumptions, sites, profiles, rates, deployments
+   and actuals. The **Baseline** label is not a lock: even a baseline can be
+   edited or deleted. Deleting a scenario removes its sites and their records.
+2. Or choose **New scenario**. Enter inclusive quarters like `2026Q3`
+   (no hyphen). The default is `2024Q1` through `2028Q4`. Rename **Site 1**
+   and set its IT limit under **Settings**; it starts at zero. **Add site**
+   lets you specify a limit in MW and a starting electricity price in $/kWh.
+3. In **Catalog**, search by name, vendor, model or category. **Add hardware**
+   takes a unique name, category, kW, dollar price and capacity **per server**.
+   Servers per block is a positive whole number, not a minimum order.
+   Optional rack space uses U; electrical and cooling requirements use kW.
+
+**The catalog is shared, including by clones.** Editing a definition can
+change every plan that uses it. To model another price, add a differently
+named item and use it only in the alternative. Bulk deletion removes unused
+items and reports those it kept.
+
+## Schedule and track equipment
+
+Select a site, then **Deployments → Add deployment**. Choose hardware, a
+positive server count (fractions allowed), a start and optionally a project
+tag and end. The end is the **last active quarter**; blank means keep running.
+For example, `2026Q2` to `2026Q3` runs for two quarters. With the default
+one-quarter purchase lead, the purchase appears in `2026Q1` if in scope.
+
+- **Edit** can change dates or hardware. Imported rows can specify individual
+  quarters. Changing dates or choosing a continuous range replaces that set
+  and can fill gaps. Switching hardware clears workbook power, type and
+  capacity overrides. A row without a start or active quarters is unscheduled.
+- **Actuals** records whole servers (including zero), actual dates and
+  variance notes. Clear fields and save to remove recorded values.
+  Variance compares actuals with the plan; it does **not** change projected
+  load or spending. Edit the deployment to change the forecast.
+- **Timeline** shows active periods. Use **Scenario total → Projects** for
+  a cross-site view by project. Deleting a deployment also deletes its actuals.
+
+## Change the assumptions, prices or planning period
+
+**Assumptions** takes percentages, not multipliers. Enter `20` for a 20%
+utility surcharge and `10` for 10% annual inflation (the defaults).
+Neither increases IT power. Purchase lead is 0–8 whole quarters; zero
+books purchases at activation. Purchases before the horizon are not shown.
+
+In a site's **Settings**:
+
+- **Edit profile** sets quarterly IT limit, legacy load and mechanical load
+  in MW. **Fill forward** copies all three values into every later displayed
+  quarter. Check for later planned changes before saving.
+- **Edit rates** sets resolved quarterly $/kWh. Fill forward replaces later
+  rates. **Rebuild rates** replaces the whole schedule with a flat price or
+  automatic inflation each Q3 after the opening quarter.
+- Inflation changes regenerate schedules matching the previous automatic
+  pattern. Other schedules, including custom workbook prices, stay as entered.
+  The app checks values, not how you originally entered them.
+
+**Edit scenario** changes the horizon. Shortening it keeps deployments and
+profiles but removes out-of-range prices. Extending it later cannot recover
+discarded custom prices. Check the first and last quarters after saving;
+later automatic prices continue stepping and custom prices carry forward.
+
+## Preview, read and compare
+
+Select a site and choose **What-if**. Try adding, changing or removing a
+deployment, changing capacity, or adjusting cooling and inflation. **Preview
+impact** shows changes in scenario peak IT, utility and capex, plus constraints
+at or over their limits. **Revise** or cancel without saving. **Apply writes
+to this scenario**, not a new one. Clone first to keep both versions.
+
+Use **Analysis** for charts and capacity alerts, **Report** for quarterly
+values, and **Scenario total** to combine sites. Warnings start at 80%;
+critical means at least 100%. A zero IT limit with positive load is critical.
+Alerts do not cap demand.
+
+| Report field | Meaning |
+| --- | --- |
+| Raw IT | Active equipment MW, without adding legacy load again |
+| Adjusted | Utility-bearing MW, not facility power; Bloomberg can draw power but owe zero utility in V15 |
+| Available / Headroom | IT limit minus legacy / IT limit minus raw IT, respectively |
+| Utility / Capex | Quarterly electricity / purchases in $K (thousands of dollars) |
+| GPU, core, PB | Active capacity, not cumulative purchases or server counts |
+
+On **Dashboard**, the cards and quarterly report describe the selected plan;
+the IT chart plots multiple plans. Current fiscal-year utility requires all
+four quarters from the preceding Q3 through the named year's Q2. Total
+capex covers the entire horizon.
+
+In **Compare**, choose A (reference) and B (alternative). Changes are **B − A**.
+A dash means missing data or an undefined percentage against zero. Summary
+figures use each plan's own horizon; match dates for like-for-like costs.
+
+## Share results
+
+**Export** on a scenario offers CSV (all sites by quarter, MW, utility and
+capex in dollars, GPU count), configuration JSON with referenced hardware,
+or **Print / PDF** via the print dialog. **Export all data** in navigation
+includes every scenario and the whole catalog as JSON. These files are not
+restorable database backups, even if the filename says “backup”. Follow
+[Upgrade and recovery](UPGRADE.md) to preserve your work.

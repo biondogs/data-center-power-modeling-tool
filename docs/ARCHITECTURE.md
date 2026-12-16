@@ -1,353 +1,104 @@
-# Architecture
+# Architecture and calculation boundaries
 
-Data Center Capacity & Power Modeling Tool — System Architecture
+## From storage to a report
 
-## High-Level Overview
+1. Server pages use [data.ts](../lib/services/data.ts) and the shared
+   [Prisma client](../lib/db.ts). `scenarioDetailsInclude` loads assumptions,
+   sites, profiles, rates and deployments with their catalog entries and
+   activity quarters.
+2. [projection.ts](../lib/services/projection.ts) maps planned fields to
+   `SiteInput`. `projectScenario` uses the scenario's own inclusive dates,
+   keys site series by ID and sums aligned quarters before computing peaks.
+   The total rate is weighted by adjusted MW, or the arithmetic mean when
+   total adjusted MW is zero. No sites yields an empty series.
+3. Dashboard and comparison use compact totals; scenario detail also receives
+   site series and editable records. Client editors call [server actions](../lib/actions/index.ts).
+   Successful mutations invalidate affected views. Projections are derived,
+   not stored; `actual*` fields and variance notes stay outside the forecast.
 
-```
-┌─────────────────────────────────────────────────────┐
-│                     Browser                         │
-│  ┌──────────┐  ┌──────────┐  ┌──────────────────┐  │
-│  │  Pages   │  │  Client  │  │  shadcn/ui       │  │
-│  │  (Server)│→ │Components│  │  Primitives      │  │
-│  └──────────┘  └──────────┘  └──────────────────┘  │
-└───────────┬───────────────┬──────────────┬──────────┘
-            │               │              │
-     ┌──────▼──────┐  ┌─────▼────────────┐ │
-     │  Server     │  │  Calculation     │ │
-     │  Actions    │  │  Engine (Pure)   │ │
-     │  (actions.ts)│  │  (lib/engine/)  │ │
-     └──────┬──────┘  └──────────────────┘ │
-            │                              │
-     ┌──────▼──────┐                       │
-     │   Prisma    │                       │
-     │   ORM       │                       │
-     └──────┬──────┘                       │
-            │                              │
-     ┌──────▼──────┐                       │
-     │   SQLite    │                       │
-     │   (dev.db)  │                       │
-     └─────────────┘                       │
+## Ownership and persistence
+
+The [eight models](../prisma/schema.prisma) form two ownership boundaries:
+
+```text
+Scenario ─┬─ Assumption (key per scenario)
+          └─ Site ─┬─ SiteQuarterProfile
+                   ├─ SiteQuarterRate
+                   └─ LineItem ── LineItemActivity
+                          └── references global CatalogItem
 ```
 
-**Design principles:**
-- Server components fetch data; client components handle interactivity
-- All mutations go through server actions (no API routes)
-- Calculation engine is pure — no I/O, fully testable
-- SQLite single-file database for simplicity and portability
+Deletion cascades down the scenario tree, never into the catalog. A clone
+copies owned records and source metadata with new identities, retaining
+catalog references. Source version and SHA identify the import, not a frozen
+snapshot. Profile and rate rows are keyed by site and quarter; activities
+by line and quarter. The database stores resolved prices, not rate events.
 
----
+## Quarterly calculations
 
-## Component Architecture
+[Projector](../lib/engine/projector.ts) resolves a nonempty activity set
+before considering bounds. Without a set, a null start is inactive; a null
+end is open. Fractional server counts are not rounded to blocks.
 
-### Server Components (Pages)
+| Quantity | Rule |
+| --- | --- |
+| Active line MW | Whole-line override or `quantity × powerKw / 1000` |
+| Active capacity | `(capacityOverride ?? quantity × capacityVal) × capacityWeight`; missing catalog capacity contributes zero |
+| Capex ($) | `quantity × cost × capexWeight` per activation, shifted earlier by the purchase lead |
 
-All files in `app/` are server components by default. They fetch data at render time and pass it down to client components as props.
+Only activations and bookings inside the modeled window contribute capex.
+With lead 1, equipment already active in the opening quarter has no initial
+purchase in the report. Reactivation after a gap can trigger another purchase.
+Reporting weights default to one and never scale MW. GPU counts, CPU cores
+and combined disk PB are stocks; Hdisk and Sdisk also have separate subtotals.
 
-| File | Purpose |
-|------|---------|
-| `app/page.tsx` | Dashboard — fetches all scenarios, renders `DashboardView` |
-| `app/catalog/page.tsx` | Catalog — fetches catalog items, renders `CatalogList` |
-| `app/scenarios/page.tsx` | Scenarios list — renders `ScenariosList` |
-| `app/scenarios/[id]/page.tsx` | Scenario detail — fetches full scenario, renders `ScenarioView` |
-| `app/scenarios/compare/page.tsx` | Comparison — renders `ScenarioComparisonClient` |
-| `app/layout.tsx` | Root layout — `AppSidebar` + main content area |
+[Aggregator](../lib/engine/aggregator.ts) sums active MW once. Raw IT,
+`totalItPowerMw` and `usedPowerMw` represent that same load. Legacy IT is
+profile context, not an addend. A non-null adjusted override wins even at zero.
 
-### Client Components
-
-All files in `components/` have `"use client"`. They handle user interaction, form submission, and state management.
-
-**Dashboard:**
-- `DashboardView` — Main dashboard with scenario selector and navigation
-- `DashboardSummary` — Aggregate metric cards across all scenarios
-- `ScenarioAggregateChart` — Multi-scenario power comparison (Recharts)
-
-**Scenario:**
-- `ScenarioView` — Main scenario page orchestrator (composed of sub-components)
-- `ScenarioHeader` — Header with name/description + What-If/Export buttons
-- `ScenarioTabBar` — 9-tab navigation + site selector
-- `PlanAnalysisReportsTabs` — Plan/Analysis/Reports tab content
-- `ProjectTimelineSitesTabs` — Projects/Timeline/Sites tab content
-- `CapacityHistorySettingsTabs` — Capacity/History/Settings tab content
-- `WhatIfWrapper` — WhatIfDialog wrapper
-- `PowerChart` — Per-site power projection area chart (Recharts)
-- `ReportTable` — Quarterly data table per site
-- `ScenarioSummaryReport` — Cross-site aggregated report with metric cards
-- `SitePlanEditor` — Per-site line item table with add/edit controls
-- `AddLineItemDialog` / `EditLineItemDialog` — Line item forms
-- `CreateScenarioDialog` — New scenario form
-- `DeleteScenarioButton` — Confirmation + delete
-- `ExportScenarioButton` — CSV / print / JSON export
-- `CapacityGauge` — Circular SVG utilization gauge
-- `CapacityAlertPanel` — Constraint analysis panel
-- `HistoricalTrackingPanel` — Actuals tracking per line item
-- `MultiSiteSummary` — Cross-site aggregate view
-- `ProjectPortfolioView` — Project-level metrics and grouping
-
-**Catalog:**
-- `CatalogList` — Hardware table with bulk selection and delete
-- `CatalogDialog` — Create/edit hardware form
-
-**Layout:**
-- `AppSidebar` — Fixed navigation sidebar with active state highlighting
-
-**UI Primitives (`components/ui/`):**
-22 shadcn/ui components: avatar, badge, button, card, checkbox, dialog, dropdown-menu, form, input, label, popover, progress, radio-group, scroll-area, select, separator, sheet, switch, table, tabs, textarea.
-
----
-
-## Data Flow
-
-### Read Path
-
-```
-User navigates to page
-  → Server component (page.tsx) runs on server
-  → Calls lib/services/data.ts or Prisma directly
-  → Data returned from SQLite
-  → Server component renders client component with data as props
-  → Client component renders UI
+```text
+adjusted MW = adjustedMwOverride ?? (raw IT − active utility-exempt MW)
+utility $   = adjusted MW × 1000 × resolved $/kWh × 2190 × (1 + cooling_overhead)
+facility MW = raw IT + mechanical MW (missing mechanical = 0)
+available   = IT limit − legacy IT
+headroom    = IT limit − raw IT
 ```
 
-### Write Path
+The quarter uses `24 × 365 / 4` hours. Do not apply inflation twice or add
+mechanical demand to the bill. In V15, Mt.Wash row 51 is exempt only while
+active, Bloomberg has a zero adjusted override, and BayView row 63 has
+double reporting weights but contributes power once. These are imported
+inputs, not site-name conditionals. The [workbook contract](MODEL_SPEC.md)
+uses thousands for both `utilityK` and the misleading `capexM`; divide
+engine dollars by 1,000 for either comparison.
 
-```
-User submits form (e.g., adds line item)
-  → Client component calls server action from lib/actions.ts
-  → Server action executes on server
-  → Prisma writes to SQLite
-  → revalidatePath() invalidates data cache
-  → Next.js re-renders the page with fresh data
-  → Client component receives updated props
-```
+[CapacityAnalyzer](../lib/engine/capacity.ts) compares IT with the quarterly
+limit, not with available MW. Positive electrical and rack limits enable
+those checks. Electrical demand includes equipment, mechanical and baseline
+electrical load. If either cooling limit is positive, both circuits are
+checked separately with their baselines. Constraints report utilization;
+they do not reject deployments.
 
-### Calculation Path
+## Schedule edits
 
-```
-Scenario data loaded (sites + line items + assumptions)
-  → Aggregator.aggregateSite() called for each site
-  → Projector.project() generates time series per line item
-  → Results aggregated with baseline, cooling, utility costs
-  → Projections passed to UI components for rendering
-```
+[Schedule builders](../lib/engine/schedule.ts) supply defaults when a series
+is empty. A nonempty series must cover every modeled quarter or aggregation
+throws. Profiles can outlast the horizon (V15 through `2030Q1`); these extra
+rows do not extend the workbook's 20 modeled quarters.
 
----
-
-## Data Model
-
-### Entity Relationships
-
-```
-Scenario (1) ────── (many) Site (1) ────── (many) LineItem (many) ────── (1) CatalogItem
-   │
-   └── (many) Assumption
-```
-
-### Models
-
-**CatalogItem** — Hardware definition
-| Field | Type | Description |
-|-------|------|-------------|
-| `name` | String (unique) | Display name |
-| `category` | String | GPU, CPU, Storage, Network, Other |
-| `vendor` | String? | Manufacturer |
-| `model` | String? | Model identifier |
-| `powerKw` | Float | Power draw per unit |
-| `cost` | Float | Unit cost for capex |
-| `capacityType` | String? | e.g., "GPU", "Cores", "TB" |
-| `capacityVal` | Float? | Capacity per unit |
-| `liquidCoolingCapacityKw` | Float? | Liquid cooling requirement |
-| `airCoolingCapacityKw` | Float? | Air cooling requirement |
-| `rackSpaceU` | Int? | Rack units required |
-| `electricalCapacityKw` | Float? | Electrical draw |
-
-**Scenario** — Planning container
-| Field | Type | Description |
-|-------|------|-------------|
-| `name` | String | Scenario name |
-| `description` | String? | Description |
-| `isBase` | Boolean | Flag for baseline scenario |
-| `horizonStart` | String? | Start quarter (e.g., "2024Q1") |
-| `horizonEnd` | String? | End quarter (e.g., "2026Q4") |
-
-**Site** — Data center location
-| Field | Type | Description |
-|-------|------|-------------|
-| `name` | String | Site name |
-| `totalItCapacityMw` | Float | IT power capacity |
-| `electricalCapacityMw` | Float | Electrical infrastructure capacity |
-| `liquidCoolingCapacityKw` | Float | Liquid cooling capacity |
-| `airCoolingCapacityKw` | Float | Air cooling capacity |
-| `totalRackSpaceU` | Int | Total rack space |
-| `usedRackSpaceU` | Int | Currently used rack space |
-| `electricityRatePerKwh` | Float | Utility rate |
-| `electricityRatePerKwy` | Float? | Annual rate (alternative) |
-| `inflationRate` | Float | Annual cost inflation |
-| `baselineItPowerMw` | Float | Existing IT load |
-| `baselineMechanicalMw` | Float | Existing mechanical load |
-| `baselineLiquidCoolingKw` | Float | Baseline liquid cooling |
-| `baselineAirCoolingKw` | Float | Baseline air cooling |
-| `baselineElectricalKw` | Float | Baseline electrical |
-
-**LineItem** — Hardware deployment
-| Field | Type | Description |
-|-------|------|-------------|
-| `quantity` | Int | Number of units |
-| `startQuarter` | String | Deployment start |
-| `endQuarter` | String? | Deployment end |
-| `projectTag` | String? | Project grouping label |
-| `actualStartQuarter` | String? | Actual deployment start |
-| `actualEndQuarter` | String? | Actual deployment end |
-| `actualQuantity` | Int? | Actual units deployed |
-| `varianceNotes` | String? | Variance explanation |
-
-**Assumption** — Scenario-level setting
-| Field | Type | Description |
-|-------|------|-------------|
-| `key` | String | e.g., "cooling_overhead", "inflation_rate" |
-| `value` | Float | Numeric value |
-
----
-
-## Calculation Engine
-
-### Pipeline
-
-```
-LineItems + CatalogItems + Site + Assumptions
-        │
-        ▼
-  Projector.project()
-  (per line item → quarterly time series)
-        │
-        ▼
-  Aggregator.aggregateSite()
-  (sum line items + baseline + cooling + costs)
-        │
-        ▼
-  SiteProjection[]
-  (power, capacity, capex, utility per quarter)
-```
-
-### TimeUtils (`lib/engine/time.ts`)
-
-Quarter string handling. All quarters use format `YYYYQN` (e.g., `2024Q1`).
-
-- `parse("2024Q1")` → `{ year: 2024, q: 1 }`
-- `format({ year, q })` → `"2024Q1"`
-- `toIndex("2024Q1")` → Linear integer for arithmetic
-- `fromIndex(n)` → `"YYYYQN"` string
-- `diff(q1, q2)` → Quarter offset
-- `add(q, n)` → Add quarters
-- `generateRange(start, end)` → Array of all quarters in range
-
-### Projector (`lib/engine/projector.ts`)
-
-Converts a single line item into a quarterly time series.
-
-- **Capex:** `quantity × cost` — recognized only in the deployment quarter (`startQuarter`)
-- **Power:** `quantity × powerKw / 1000` (MW) — accumulates each quarter from `startQuarter` to `endQuarter`
-- **Capacity:** `quantity × capacityVal` — tracked by `capacityType`
-
-### Aggregator (`lib/engine/aggregator.ts`)
-
-Combines all line items at a site and computes final metrics.
-
-For each quarter in the horizon:
-
-```
-itPowerMw        = Σ(line item power)
-totalItPowerMw   = itPowerMw + baselineItPowerMw
-adjustedPowerMw  = totalItPowerMw × coolingOverhead
-mechanicalLoadMw = (adjustedPowerMw - totalItPowerMw) + baselineMechanicalMw
-totalFacilityPowerMw = adjustedPowerMw + mechanicalLoadMw
-availablePowerMw = totalItCapacityMw - totalItPowerMw
-remainingPowerMw = totalItCapacityMw - adjustedPowerMw
-utilityCost      = adjustedPowerMw × 1000 × 2160 × rate × (1 + inflation)^(quarterOffset / 4)
-capex            = Σ(deployment capex for this quarter)
-```
-
-Output: `SiteProjection[]` — one per quarter.
-
-### CapacityAnalyzer (`lib/engine/capacity.ts`)
-
-Checks four constraint types against site limits:
-
-| Constraint | Limit | Usage |
-|-----------|-------|-------|
-| Power | `totalItCapacityMw` | `totalItPowerMw` |
-| Electrical | `electricalCapacityMw` | `totalFacilityPowerMw` |
-| Cooling | `liquidCoolingCapacityKw + airCoolingCapacityKw` | `mechanicalLoadMw × 1000` |
-| Rack | `totalRackSpaceU` | `usedRackSpaceU` |
-
-Status thresholds: OK (<80%), Warning (80–100%), Critical (≥100%).
-
-### ProjectAggregator (`lib/engine/project.ts`)
-
-Groups line items by `projectTag` and calculates per-project summaries: total capex, peak power, quarter range, site list.
-
-### TimelineEngine (`lib/engine/timeline.ts`)
-
-Generates Gantt-style timeline data from line items. Assigns colors by category, groups by project lane.
-
-### WhatIfEngine (`lib/engine/whatif.ts`)
-
-Applies hypothetical changes (add/remove/modify line items, assumptions, sites) without writing to the database. Calculates impact deltas (power, capex, utility) and capacity violations. Suggests cheaper hardware alternatives.
-
----
-
-## Key Design Decisions
-
-### SQLite Over PostgreSQL
-
-- Single-file database — trivial backup, no server to manage
-- Sufficient for the expected scale (planning tool, not transactional)
-- Works seamlessly with Docker volumes and dev containers
-
-### Server Actions Over API Routes
-
-- No need to define `/api/*` endpoints
-- Type-safe calls from client components
-- Built-in CSRF protection in Next.js
-
-### Pure Engine Functions
-
-- All calculations in `lib/engine/` have zero I/O
-- Easy to unit test with Vitest
-- Can be reused in scripts, cron jobs, or future APIs
-
-### Quarter-Based Granularity
-
-- Planning happens at quarterly resolution, not daily
-- Matches typical data center deployment cadence
-- Simplifies calculations and UI
-
-### Cooling as Multiplier (Not PUE)
-
-- `cooling_overhead` multiplier (e.g., 1.35) is simpler than PUE
-- Applied as: `adjustedPower = totalITPower × coolingOverhead`
-- Configurable per scenario via assumptions
-
----
-
-## Deployment
-
-### Next.js Standalone Output
-
-`next.config.ts` is configured with `output: "standalone"`. The production build outputs a minimal self-contained directory in `.next/standalone/` that includes only the files needed to run the app.
-
-### Docker
-
-`docker-compose.yml` defines three services:
-- **web** — Next.js app (build from Dockerfile)
-- **db** — SQLite volume mount
-- **adminer** — Database administration GUI
-
-The Dockerfile uses multi-stage builds with `node:22-alpine`.
-
-### Production Checklist
-
-- [ ] Set `DATABASE_URL` to production path
-- [ ] Run `npx prisma migrate deploy` (not `migrate dev`)
-- [ ] Build with `npm run build`
-- [ ] Serve with `npm start` or Docker
+- Automatic rates start at the initial price and step each subsequent Q3.
+  Scenario inflation takes precedence over site inflation. Explicit events
+  replace automatic escalation: `set` assigns a price, `multiply` applies a
+  factor, and an empty event list yields a flat schedule.
+- [Shared write logic](../lib/actions/shared.ts) recognizes automatic schedules
+  by contiguous quarters and agreement with prior calculated prices, not a
+  stored flag. Initial-rate or effective inflation edits regenerate only
+  matching schedules. `updateSiteRates` replaces the entire resolved series.
+- Changing site IT, legacy or mechanical defaults updates only profile values
+  equal to the old default. `updateSiteProfile` upserts supplied quarters.
+  Horizon edits retain existing profiles and fill missing ones from the
+  nearest earlier row, otherwise a later row, otherwise site defaults.
+  Rates are trimmed to the horizon; earlier extensions copy the first rate,
+  later ones continue automatic steps or carry the last custom rate. The
+  site's initial price follows the new first quarter. Lines are not clipped
+  in storage.
