@@ -16,8 +16,26 @@ export type WorkspaceLine = WorkspaceSite["lineItems"][number];
 export const ASSUMPTION_FALLBACKS = { cooling_overhead: 0.2, inflation_rate: 0.1, purchase_lead_quarters: 1 } as const;
 export type AssumptionKey = keyof typeof ASSUMPTION_FALLBACKS;
 
-export function assumptionValue(assumptions: readonly { key: string; value: number }[], key: AssumptionKey): number {
-    return assumptions.find((a) => a.key === key)?.value ?? ASSUMPTION_FALLBACKS[key];
+export function assumptionValue(
+    assumptions: readonly { key: string; value: number }[],
+    key: AssumptionKey,
+    fallback: number = ASSUMPTION_FALLBACKS[key],
+): number {
+    return assumptions.find((a) => a.key === key)?.value ?? fallback;
+}
+
+export function settingsRows(projection: readonly SiteProjection[], profiles: WorkspaceSite["profiles"]) {
+    const stored = new Map(profiles.map((row) => [row.quarter, row]));
+    return projection.map((point) => ({
+        quarter: point.quarter,
+        rate: point.electricityRatePerKwh,
+        // A recorded null means blank in Settings, even though Report counts it as zero.
+        profile: stored.get(point.quarter) ?? {
+            totalItCapacityMw: point.totalItCapacityMw,
+            legacyItLoadMw: point.baselineItPowerMw,
+            mechanicalLoadMw: point.mechanicalLoadMw,
+        },
+    }));
 }
 
 export function projectorSettings(scenario: Pick<ScenarioWithDetails, "horizonStart" | "horizonEnd" | "assumptions">): ProjectorSettings {
@@ -244,7 +262,7 @@ export function isAutoEscalated(rates: readonly RateRow[], initialRate: number, 
 /** The rate events that reproduce a per-quarter rate column: one literal step per change. */
 export function rateEventsFrom(rows: readonly RateRow[]): RateEvent[] {
     return rows.flatMap((row, i) =>
-        i > 0 && !sameRate(row.ratePerKwh, rows[i - 1].ratePerKwh)
+        i > 0 && row.ratePerKwh !== rows[i - 1].ratePerKwh
             ? [{ quarter: row.quarter, kind: "set" as const, value: row.ratePerKwh }]
             : []);
 }

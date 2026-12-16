@@ -2,9 +2,10 @@
 
 import { Button } from "@/components/ui/button";
 import { updateSiteProfile, updateSiteRates } from "@/lib/actions";
+import type { SiteProjection } from "@/lib/engine/aggregator";
 import { Editor, Field, number, text } from "./Editor";
 import { formatRate, formatPercent } from "./format";
-import { rateEventsFrom, isAutoEscalated, type WorkspaceSite } from "./model";
+import { rateEventsFrom, isAutoEscalated, settingsRows, type WorkspaceSite } from "./model";
 
 const columns = ["totalItCapacityMw", "legacyItLoadMw", "mechanicalLoadMw"] as const;
 const labels = ["IT limit", "Legacy load", "Mechanical"];
@@ -22,18 +23,14 @@ function fill(form: HTMLFormElement, index: number, keys: readonly string[], len
 
 export function SiteSettingsEditor({
   site,
-  quarters,
+  projection,
   inflation,
 }: {
   site: WorkspaceSite;
-  quarters: string[];
+  projection: readonly SiteProjection[];
   inflation: number;
 }) {
-  const rows = quarters.map((quarter) => ({
-    quarter,
-    profile: site.profiles.find((p) => p.quarter === quarter),
-    rate: site.rates.find((r) => r.quarter === quarter)?.ratePerKwh ?? site.electricityRatePerKwh,
-  }));
+  const rows = settingsRows(projection, site.profiles);
   const automatic = isAutoEscalated(site.rates, site.electricityRatePerKwh, inflation);
   return (
     <section className="space-y-4">
@@ -48,7 +45,7 @@ export function SiteSettingsEditor({
           save={(f) =>
             updateSiteProfile(
               site.id,
-              quarters.map((quarter, i) => ({
+              rows.map(({ quarter }, i) => ({
                 quarter,
                 totalItCapacityMw: number(f, `${i}.totalItCapacityMw`),
                 legacyItLoadMw: number(f, `${i}.legacyItLoadMw`),
@@ -80,7 +77,7 @@ export function SiteSettingsEditor({
                           label={`${quarter} ${labels[j]} (MW)`}
                           type="number"
                           name={`${i}.${key}`}
-                          defaultValue={profile?.[key] ?? ""}
+                          defaultValue={profile[key] ?? ""}
                           min={0}
                           required={j !== 2}
                         />
@@ -115,7 +112,7 @@ export function SiteSettingsEditor({
             updateSiteRates(site.id, {
               initialRate: number(f, "0.rate"),
               events: rateEventsFrom(
-                quarters.map((quarter, i) => ({ quarter, ratePerKwh: number(f, `${i}.rate`) })),
+                rows.map(({ quarter }, i) => ({ quarter, ratePerKwh: number(f, `${i}.rate`) })),
               ),
             })
           }
@@ -171,7 +168,7 @@ export function SiteSettingsEditor({
             name="mode"
             label="Behavior"
             options={[
-              ["auto", "Scenario inflation"],
+              ["auto", "Annual inflation"],
               ["flat", "Flat rate"],
             ]}
           />
@@ -197,7 +194,7 @@ export function SiteSettingsEditor({
               <tr key={quarter}>
                 <th>{quarter}</th>
                 {columns.map((key) => (
-                  <td key={key}>{profile?.[key] ?? "—"}</td>
+                  <td key={key}>{profile[key] ?? "—"}</td>
                 ))}
                 <td>{formatRate(rate)}</td>
               </tr>

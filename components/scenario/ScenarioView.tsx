@@ -161,7 +161,11 @@ export function ScenarioView({
                     <ActivityTimeline site={site} quarters={quarters} />
                   </TabsContent>
                   <TabsContent value="Settings">
-                    <SiteSettingsEditor site={site} quarters={quarters} inflation={inflation} />
+                    <SiteSettingsEditor
+                      site={site}
+                      projection={data}
+                      inflation={assumptionValue(scenario.assumptions, "inflation_rate", site.inflationRate)}
+                    />
                   </TabsContent>
                 </>
               )}
