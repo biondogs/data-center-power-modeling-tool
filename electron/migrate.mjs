@@ -1,11 +1,10 @@
-'use strict';
 // Applies prisma/migrations/*/migration.sql in lexical order, each exactly once,
 // tracking applied names in _app_migrations. Uses Node's built-in SQLite.
-const fs = require('node:fs');
-const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
-function listMigrations(migrationsDir) {
+export function listMigrations(migrationsDir) {
   return fs
     .readdirSync(migrationsDir, { withFileTypes: true })
     .filter((d) => d.isDirectory() && fs.existsSync(path.join(migrationsDir, d.name, 'migration.sql')))
@@ -13,7 +12,7 @@ function listMigrations(migrationsDir) {
     .sort();
 }
 
-function migrate(dbPath, migrationsDir, log = () => {}) {
+export function migrate(dbPath, migrationsDir, log = () => {}) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   // Foreign keys off while migrating, like the sqlite3 CLI: Prisma's table-redefinition
   // migrations rely on DROP TABLE not cascading.
@@ -44,12 +43,10 @@ function migrate(dbPath, migrationsDir, log = () => {}) {
   return applied;
 }
 
-module.exports = { migrate, listMigrations };
-
-if (require.main === module) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const [dbPath, migrationsDir] = process.argv.slice(2);
   if (!dbPath || !migrationsDir) {
-    console.error('usage: migrate.cjs <dbPath> <migrationsDir>');
+    console.error('usage: migrate.mjs <dbPath> <migrationsDir>');
     process.exit(2);
   }
   const applied = migrate(path.resolve(dbPath), path.resolve(migrationsDir), console.log);
