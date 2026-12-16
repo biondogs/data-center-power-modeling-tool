@@ -72,7 +72,7 @@ export function ExportScenarioButton({ scenarioId, scenarioName, projections, si
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
             } else {
-                alert(`Export failed: ${result.error || "Unknown error"}`);
+                alert(`Export failed: ${result.success ? "No data returned" : result.error}`);
             }
         } catch (e) {
             console.error("Export failed", e);

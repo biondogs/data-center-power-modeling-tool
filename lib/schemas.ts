@@ -1,395 +1,245 @@
 import { z } from "zod";
 
-// ──────────────────────────────────────────────
-// Prisma Quarter format: "2025-Q1", "2026-Q4"
-// ──────────────────────────────────────────────
-const QuarterSchema = z
+// Input schemas for every server action. Actions parse with these before
+// touching Prisma; failures become `fieldErrors` keyed by dotted input path.
+
+export const QUARTER_PATTERN = /^\d{4}Q[1-4]$/;
+
+export const QuarterSchema = z
   .string()
-  .regex(/^\d{4}-Q[1-4]$/, "Quarter must be in YYYY-Q# format (e.g. 2025-Q3)");
+  .trim()
+  .regex(QUARTER_PATTERN, "Quarter must be in YYYYQN format (e.g. 2025Q3)");
 
-// ──────────────────────────────────────────────
-// CatalogItem schemas
-// ──────────────────────────────────────────────
-
-const CatalogItemBaseSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .max(255, "Name must be 255 characters or less"),
-  category: z
-    .string()
-    .min(1, "Category is required")
-    .max(50, "Category must be 50 characters or less"),
-  model: z.string().max(100, "Model must be 100 characters or less").optional().nullable(),
-  vendor: z.string().max(100, "Vendor must be 100 characters or less").optional().nullable(),
-  powerKw: z
-    .number()
-    .positive("Power must be greater than 0")
-    .max(1000, "Power must be 1000 kW or less"),
-  cost: z
-    .number()
-    .nonnegative("Cost cannot be negative"),
-  capacityType: z
-    .string()
-    .max(50, "Capacity type must be 50 characters or less")
-    .optional()
-    .nullable(),
-  capacityVal: z
-    .number()
-    .positive("Capacity value must be greater than 0")
-    .max(10000, "Capacity value must be 10000 or less")
-    .optional()
-    .nullable(),
-  liquidCoolingCapacityKw: z
-    .number()
-    .nonnegative("Liquid cooling capacity cannot be negative")
-    .max(10000, "Liquid cooling capacity must be 10000 kW or less")
-    .optional()
-    .nullable(),
-  airCoolingCapacityKw: z
-    .number()
-    .nonnegative("Air cooling capacity cannot be negative")
-    .max(10000, "Air cooling capacity must be 10000 kW or less")
-    .optional()
-    .nullable(),
-  electricalCapacityKw: z
-    .number()
-    .nonnegative("Electrical capacity cannot be negative")
-    .max(10000, "Electrical capacity must be 10000 kW or less")
-    .optional()
-    .nullable(),
-});
-
-export const CreateCatalogItemSchema = CatalogItemBaseSchema;
-
-export const UpdateCatalogItemSchema = CatalogItemBaseSchema.partial({
-  name: true,
-  category: true,
-});
-
-// ──────────────────────────────────────────────
-// Scenario schemas
-// ──────────────────────────────────────────────
-
-export const CreateScenarioSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Scenario name is required")
-    .max(255, "Name must be 255 characters or less"),
-  description: z.string().max(2000, "Description must be 2000 characters or less").optional(),
-  isBase: z.boolean().optional().default(false),
-  horizonStart: QuarterSchema,
-  horizonEnd: QuarterSchema,
-  cloneFromId: z.string().uuid("Source scenario ID must be a valid UUID").optional().nullable(),
-}).refine(
-  (data) => {
-    if (data.horizonStart && data.horizonEnd) {
-      return data.horizonStart <= data.horizonEnd;
-    }
-    return true;
-  },
-  {
-    message: "Horizon end quarter must be on or after the start quarter",
-    path: ["horizonEnd"],
-  }
+/** Nullable quarter where an empty form value means "cleared". */
+const NullableQuarter = z.preprocess(
+  (value) => (value === "" ? null : value),
+  QuarterSchema.nullable(),
 );
 
-export const UpdateScenarioSchema = z.object({
-  name: z
+export const IdSchema = z.string().trim().min(1, "Id is required");
+const Id = IdSchema;
+const Name = z.string().trim().min(1, "Name is required").max(255, "Name must be 255 characters or less");
+const NonNegative = z.number().nonnegative("Must be 0 or greater");
+const Count = z.number().int("Must be a whole number").nonnegative("Must be 0 or greater");
+const Fraction = z.number().min(0, "Must be between 0 and 1").max(1, "Must be between 0 and 1");
+
+/** Optional free text: blank strings are stored as null, undefined leaves the field alone. */
+const optionalText = (max: number) =>
+  z
     .string()
-    .min(1, "Scenario name is required")
-    .max(255, "Name must be 255 characters or less")
-    .optional(),
-  description: z.string().max(2000, "Description must be 2000 characters or less").optional().nullable(),
-  isBase: z.boolean().optional(),
-  horizonStart: QuarterSchema.optional(),
-  horizonEnd: QuarterSchema.optional(),
-}).refine(
-  (data) => {
-    if (data.horizonStart && data.horizonEnd) {
-      return data.horizonStart <= data.horizonEnd;
+    .trim()
+    .max(max, `Must be ${max} characters or less`)
+    .nullish()
+    .transform((value) => (value === undefined ? undefined : value || null));
+
+function orderedQuarters<T extends Record<string, unknown>>(startKey: keyof T & string, endKey: keyof T & string) {
+  return (value: T, ctx: z.RefinementCtx) => {
+    const start = value[startKey];
+    const end = value[endKey];
+    if (typeof start === "string" && typeof end === "string" && start > end) {
+      ctx.addIssue({ code: "custom", path: [endKey], message: `${endKey} must not be before ${startKey}` });
     }
-    return true;
-  },
-  {
-    message: "Horizon end quarter must be on or after the start quarter",
-    path: ["horizonEnd"],
-  }
-);
-
-export const DeleteScenariosSchema = z.object({
-  ids: z.array(z.string().uuid("Each scenario ID must be a valid UUID")).min(1, "At least one scenario ID is required"),
-});
-
-// ──────────────────────────────────────────────
-// Site schemas
-// ──────────────────────────────────────────────
-
-export const CreateSiteSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Site name is required")
-    .max(255, "Name must be 255 characters or less"),
-  totalItCapacityMw: z
-    .number()
-    .positive("Total IT capacity must be greater than 0")
-    .max(1000, "Total IT capacity must be 1000 MW or less"),
-  electricalCapacityMw: z
-    .number()
-    .positive("Electrical capacity must be greater than 0")
-    .max(1000, "Electrical capacity must be 1000 MW or less"),
-  electricityRatePerKwh: z
-    .number()
-    .nonnegative("Electricity rate cannot be negative")
-    .max(10, "Electricity rate must be $10/kWh or less"),
-  totalRackSpaceU: z
-    .number()
-    .int("Rack space must be a whole number")
-    .positive("Rack space must be greater than 0")
-    .max(100000, "Rack space must be 100000 U or less"),
-});
-
-export const UpdateSiteSettingsSchema = z.object({
-  totalItCapacityMw: z
-    .number()
-    .positive("Total IT capacity must be greater than 0")
-    .max(1000, "Total IT capacity must be 1000 MW or less")
-    .optional(),
-  electricalCapacityMw: z
-    .number()
-    .positive("Electrical capacity must be greater than 0")
-    .max(1000, "Electrical capacity must be 1000 MW or less")
-    .optional(),
-  electricityRatePerKwh: z
-    .number()
-    .nonnegative("Electricity rate cannot be negative")
-    .max(10, "Electricity rate must be $10/kWh or less")
-    .optional(),
-  totalRackSpaceU: z
-    .number()
-    .int("Rack space must be a whole number")
-    .positive("Rack space must be greater than 0")
-    .max(100000, "Rack space must be 100000 U or less")
-    .optional(),
-  baselineItPowerMw: z
-    .number()
-    .nonnegative("Baseline IT power cannot be negative")
-    .max(1000, "Baseline IT power must be 1000 MW or less")
-    .optional()
-    .nullable(),
-  baselineMechanicalMw: z
-    .number()
-    .nonnegative("Baseline mechanical power cannot be negative")
-    .max(1000, "Baseline mechanical power must be 1000 MW or less")
-    .optional()
-    .nullable(),
-  baselineLiquidCoolingKw: z
-    .number()
-    .nonnegative("Baseline liquid cooling cannot be negative")
-    .max(10000, "Baseline liquid cooling must be 10000 kW or less")
-    .optional()
-    .nullable(),
-  baselineAirCoolingKw: z
-    .number()
-    .nonnegative("Baseline air cooling cannot be negative")
-    .max(10000, "Baseline air cooling must be 10000 kW or less")
-    .optional()
-    .nullable(),
-  baselineElectricalKw: z
-    .number()
-    .nonnegative("Baseline electrical power cannot be negative")
-    .max(10000, "Baseline electrical power must be 10000 kW or less")
-    .optional()
-    .nullable(),
-});
-
-export const DeleteSiteSchema = z.object({
-  id: z.string().uuid("Site ID must be a valid UUID"),
-});
-
-// ──────────────────────────────────────────────
-// LineItem schemas
-// ──────────────────────────────────────────────
-
-export const AddLineItemSchema = z.object({
-  siteId: z.string().uuid("Site ID must be a valid UUID"),
-  catalogItemId: z.string().uuid("Catalog item ID must be a valid UUID"),
-  quantity: z
-    .number()
-    .int("Quantity must be a whole number")
-    .positive("Quantity must be greater than 0")
-    .max(100000, "Quantity must be 100000 or less"),
-  startQuarter: QuarterSchema,
-  endQuarter: QuarterSchema.optional().nullable(),
-  projectTag: z
-    .string()
-    .max(50, "Project tag must be 50 characters or less")
-    .optional()
-    .nullable(),
-}).refine(
-  (data) => {
-    if (data.endQuarter && data.startQuarter) {
-      return data.startQuarter <= data.endQuarter;
-    }
-    return true;
-  },
-  {
-    message: "End quarter must be on or after the start quarter",
-    path: ["endQuarter"],
-  }
-);
-
-export const UpdateLineItemSchema = z.object({
-  catalogItemId: z.string().uuid("Catalog item ID must be a valid UUID").optional(),
-  quantity: z
-    .number()
-    .int("Quantity must be a whole number")
-    .positive("Quantity must be greater than 0")
-    .max(100000, "Quantity must be 100000 or less")
-    .optional(),
-  startQuarter: QuarterSchema.optional(),
-  endQuarter: QuarterSchema.optional().nullable(),
-  projectTag: z
-    .string()
-    .max(50, "Project tag must be 50 characters or less")
-    .optional()
-    .nullable(),
-}).refine(
-  (data) => {
-    if (data.endQuarter && data.startQuarter) {
-      return data.startQuarter <= data.endQuarter;
-    }
-    return true;
-  },
-  {
-    message: "End quarter must be on or after the start quarter",
-    path: ["endQuarter"],
-  }
-);
-
-export const DeleteLineItemSchema = z.object({
-  id: z.string().uuid("Line item ID must be a valid UUID"),
-});
-
-// ──────────────────────────────────────────────
-// Assumption schemas
-// ──────────────────────────────────────────────
-
-export const UpdateScenarioAssumptionsSchema = z.object({
-  scenarioId: z.string().uuid("Scenario ID must be a valid UUID"),
-  coolingOverhead: z
-    .number()
-    .min(0, "Cooling overhead must be 0 or greater")
-    .max(2, "Cooling overhead must be 2.0 or less (PCR ratio)"),
-  inflationRate: z
-    .number()
-    .min(-1, "Inflation rate must be greater than -100%")
-    .max(1, "Inflation rate must be less than 100%"),
-});
-
-// ──────────────────────────────────────────────
-// ScenarioActual schemas
-// ──────────────────────────────────────────────
-
-export const UpdateActualsSchema = z.object({
-  scenarioId: z.string().uuid("Scenario ID must be a valid UUID"),
-  actualQuarter: QuarterSchema,
-  actualItPowerMw: z
-    .number()
-    .nonnegative("Actual IT power cannot be negative")
-    .max(1000, "Actual IT power must be 1000 MW or less")
-    .optional()
-    .nullable(),
-  actualMechanicalMw: z
-    .number()
-    .nonnegative("Actual mechanical power cannot be negative")
-    .max(1000, "Actual mechanical power must be 1000 MW or less")
-    .optional()
-    .nullable(),
-  actualLiquidCoolingKw: z
-    .number()
-    .nonnegative("Actual liquid cooling cannot be negative")
-    .max(10000, "Actual liquid cooling must be 10000 kW or less")
-    .optional()
-    .nullable(),
-  actualAirCoolingKw: z
-    .number()
-    .nonnegative("Actual air cooling cannot be negative")
-    .max(10000, "Actual air cooling must be 10000 kW or less")
-    .optional()
-    .nullable(),
-  actualElectricalKw: z
-    .number()
-    .nonnegative("Actual electrical power cannot be negative")
-    .max(10000, "Actual electrical power must be 10000 kW or less")
-    .optional()
-    .nullable(),
-  actualEndQuarter: QuarterSchema.optional().nullable(),
-  actualQuantity: z
-    .number()
-    .int("Actual quantity must be a whole number")
-    .nonnegative("Actual quantity cannot be negative")
-    .optional()
-    .nullable(),
-  varianceNotes: z
-    .string()
-    .max(1000, "Variance notes must be 1000 characters or less")
-    .optional()
-    .nullable(),
-});
-
-// ──────────────────────────────────────────────
-// Bulk delete helpers
-// ──────────────────────────────────────────────
-
-export const DeleteCatalogItemsSchema = z.object({
-  ids: z
-    .array(z.string().uuid("Each catalog item ID must be a valid UUID"))
-    .min(1, "At least one catalog item ID is required"),
-});
-
-// ──────────────────────────────────────────────
-// FormData → schema parsers (for actions that
-// accept FormData directly, e.g. createScenario
-// from <form> submissions)
-// ──────────────────────────────────────────────
-
-export function parseCreateScenarioFormData(formData: FormData) {
-  const raw = {
-    name: formData.get("name") as string,
-    description: (formData.get("description") as string) || undefined,
-    isBase: formData.get("isBase") === "on" || formData.get("isBase") === "true",
-    horizonStart: formData.get("horizonStart") as string,
-    horizonEnd: formData.get("horizonEnd") as string,
-    cloneFromId: (formData.get("cloneFromId") as string) || null,
   };
-  return CreateScenarioSchema.parse(raw);
 }
 
-export function parseAddLineItemFormData(formData: FormData, siteId: string) {
-  const raw = {
-    siteId,
-    catalogItemId: formData.get("catalogItemId") as string,
-    quantity: parseFloat(formData.get("quantity") as string),
-    startQuarter: formData.get("startQuarter") as string,
-    endQuarter: (formData.get("endQuarter") as string) || null,
-    projectTag: (formData.get("projectTag") as string) || null,
-  };
-  return AddLineItemSchema.parse(raw);
-}
+export const ScenarioCreateSchema = z
+  .object({
+    name: Name,
+    description: optionalText(2000),
+    horizonStart: QuarterSchema.optional(),
+    horizonEnd: QuarterSchema.optional(),
+    cloneFromId: Id.optional(),
+  })
+  .superRefine(orderedQuarters("horizonStart", "horizonEnd"));
 
-// ──────────────────────────────────────────────
-// Inferred output types (for use in return
-// type annotations or React form defaults)
-// ──────────────────────────────────────────────
+export const ScenarioUpdateSchema = z
+  .object({
+    name: Name.optional(),
+    description: optionalText(2000),
+    horizonStart: QuarterSchema.optional(),
+    horizonEnd: QuarterSchema.optional(),
+  })
+  .superRefine(orderedQuarters("horizonStart", "horizonEnd"));
 
-export type CreateCatalogItemInput = z.infer<typeof CreateCatalogItemSchema>;
-export type UpdateCatalogItemInput = z.infer<typeof UpdateCatalogItemSchema>;
-export type CreateScenarioInput = z.infer<typeof CreateScenarioSchema>;
-export type UpdateScenarioInput = z.infer<typeof UpdateScenarioSchema>;
-export type CreateSiteInput = z.infer<typeof CreateSiteSchema>;
-export type UpdateSiteSettingsInput = z.infer<typeof UpdateSiteSettingsSchema>;
-export type AddLineItemInput = z.infer<typeof AddLineItemSchema>;
-export type UpdateLineItemInput = z.infer<typeof UpdateLineItemSchema>;
-export type UpdateScenarioAssumptionsInput = z.infer<typeof UpdateScenarioAssumptionsSchema>;
-export type UpdateActualsInput = z.infer<typeof UpdateActualsSchema>;
+export const IdListSchema = z.array(Id);
+
+export const AssumptionsSchema = z
+  .object({
+    /** Additional utility cost increment (0.20 = +20%), not a PUE multiplier. */
+    coolingOverhead: Fraction,
+    inflationRate: Fraction,
+    purchaseLeadQuarters: Count.max(8, "Must be 8 quarters or fewer"),
+  })
+  .partial()
+  .refine((value) => Object.values(value).some((v) => v !== undefined), "At least one assumption is required");
+
+export const ASSUMPTION_KEYS = {
+  coolingOverhead: "cooling_overhead",
+  inflationRate: "inflation_rate",
+  purchaseLeadQuarters: "purchase_lead_quarters",
+} as const;
+
+export const RateEventSchema = z.object({
+  quarter: QuarterSchema,
+  kind: z.enum(["set", "multiply"]),
+  value: NonNegative,
+});
+
+const SiteFields = z.object({
+  name: Name,
+  totalItCapacityMw: NonNegative,
+  electricalCapacityMw: NonNegative,
+  liquidCoolingCapacityKw: NonNegative,
+  airCoolingCapacityKw: NonNegative,
+  totalRackSpaceU: Count,
+  usedRackSpaceU: Count,
+  electricityRatePerKwh: NonNegative,
+  inflationRate: Fraction,
+  baselineItPowerMw: NonNegative,
+  baselineMechanicalMw: NonNegative,
+  baselineLiquidCoolingKw: NonNegative,
+  baselineAirCoolingKw: NonNegative,
+  baselineElectricalKw: NonNegative,
+});
+
+/**
+ * Omitted numbers default to 0 (rate 0.10). The quarterly profile is seeded
+ * from capacity/baseline values; rates from the initial rate plus optional events.
+ */
+export const SiteCreateSchema = SiteFields.partial().extend({
+  name: Name,
+  rateEvents: z.array(RateEventSchema).optional(),
+});
+
+export const SiteUpdateSchema = SiteFields.partial();
+
+export const SiteProfileRowSchema = z.object({
+  quarter: QuarterSchema,
+  totalItCapacityMw: NonNegative.optional(),
+  legacyItLoadMw: NonNegative.optional(),
+  mechanicalLoadMw: NonNegative.nullable().optional(),
+  adjustedMwOverride: z.number().nullable().optional(),
+});
+
+export const SiteProfileUpdateSchema = z
+  .array(SiteProfileRowSchema)
+  .min(1, "At least one quarter is required")
+  .superRefine((rows, ctx) => {
+    const seen = new Set<string>();
+    rows.forEach((row, i) => {
+      if (seen.has(row.quarter)) ctx.addIssue({ code: "custom", path: [i, "quarter"], message: "Duplicate quarter" });
+      seen.add(row.quarter);
+    });
+  });
+
+export const SiteRatesSchema = z.object({
+  initialRate: NonNegative,
+  /** Omit for automatic Q3 escalation at the scenario inflation rate. */
+  events: z.array(RateEventSchema).optional(),
+});
+
+const LineItemFields = z.object({
+  catalogItemId: Id,
+  quantity: z.number().positive("Quantity must be greater than 0"),
+  startQuarter: NullableQuarter,
+  endQuarter: NullableQuarter,
+  projectTag: optionalText(100),
+  /** Explicit active quarters; a nonempty set supersedes start/end. */
+  activeQuarters: z.array(QuarterSchema),
+  powerMwOverride: NonNegative.nullable(),
+  typeOverride: optionalText(50),
+  capacityOverride: NonNegative.nullable(),
+  capexWeight: Count,
+  capacityWeight: Count,
+  utilityExempt: z.boolean(),
+  sourceRow: z.number().int().positive().nullable(),
+});
+
+const LineItemCreateFields = LineItemFields.partial().extend({
+  catalogItemId: Id,
+  quantity: LineItemFields.shape.quantity,
+});
+
+export const LineItemCreateSchema = LineItemCreateFields.superRefine(orderedQuarters("startQuarter", "endQuarter"));
+export const LineItemUpdateSchema = LineItemFields.partial().superRefine(orderedQuarters("startQuarter", "endQuarter"));
+
+export const ActualsSchema = z
+  .object({
+    actualStartQuarter: NullableQuarter.optional(),
+    actualEndQuarter: NullableQuarter.optional(),
+    actualQuantity: Count.nullable().optional(),
+    varianceNotes: optionalText(2000),
+  })
+  .superRefine(orderedQuarters("actualStartQuarter", "actualEndQuarter"));
+
+const CatalogFields = z.object({
+  name: Name,
+  category: z.string().trim().min(1, "Category is required").max(50, "Category must be 50 characters or less"),
+  model: optionalText(100),
+  vendor: optionalText(100),
+  powerKw: NonNegative.max(1000, "Power must be 1000 kW or less"),
+  cost: NonNegative,
+  serversPerBlock: z.number().int("Must be a whole number").positive("Must be at least 1"),
+  capacityType: optionalText(50),
+  capacityVal: NonNegative.nullable(),
+  liquidCoolingCapacityKw: NonNegative.nullable(),
+  airCoolingCapacityKw: NonNegative.nullable(),
+  rackSpaceU: Count.nullable(),
+  electricalCapacityKw: NonNegative.nullable(),
+});
+
+export const CatalogCreateSchema = CatalogFields.partial().extend({
+  name: CatalogFields.shape.name,
+  category: CatalogFields.shape.category,
+  powerKw: CatalogFields.shape.powerKw,
+  cost: CatalogFields.shape.cost,
+});
+
+export const CatalogUpdateSchema = CatalogFields.partial();
+
+const Activities = z.array(z.object({ quarter: QuarterSchema }));
+
+/** Mirrors lib/engine/whatif.ts WhatIfChange; unknown keys (ids, timestamps, catalog rows) are dropped. */
+export const WhatIfChangeSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("addLineItem"),
+    lineItem: LineItemCreateFields.extend({ siteId: Id, activities: Activities.optional() })
+      .superRefine(orderedQuarters("startQuarter", "endQuarter")),
+  }),
+  z.object({
+    type: z.literal("modifyLineItem"),
+    lineItemId: Id,
+    changes: LineItemFields.partial().extend({ activities: Activities.optional() })
+      .superRefine(orderedQuarters("startQuarter", "endQuarter")),
+  }),
+  z.object({ type: z.literal("removeLineItem"), lineItemId: Id }),
+  z.object({
+    type: z.literal("modifyAssumption"),
+    key: z.enum([ASSUMPTION_KEYS.coolingOverhead, ASSUMPTION_KEYS.inflationRate, ASSUMPTION_KEYS.purchaseLeadQuarters]),
+    value: z.number(),
+  }).superRefine((change, ctx) => {
+    const field = (Object.keys(ASSUMPTION_KEYS) as (keyof typeof ASSUMPTION_KEYS)[])
+      .find((name) => ASSUMPTION_KEYS[name] === change.key);
+    const checked = field && AssumptionsSchema.safeParse({ [field]: change.value });
+    if (checked && !checked.success) {
+      ctx.addIssue({ code: "custom", path: ["value"], message: checked.error.issues[0].message });
+    }
+  }),
+  z.object({ type: z.literal("modifySite"), siteId: Id, changes: SiteUpdateSchema }),
+]);
+
+export const WhatIfChangesSchema = z.array(WhatIfChangeSchema).min(1, "At least one change is required");
+
+export type ScenarioCreateInput = z.input<typeof ScenarioCreateSchema>;
+export type ScenarioUpdateInput = z.input<typeof ScenarioUpdateSchema>;
+export type AssumptionsInput = z.input<typeof AssumptionsSchema>;
+export type SiteCreateInput = z.input<typeof SiteCreateSchema>;
+export type SiteUpdateInput = z.input<typeof SiteUpdateSchema>;
+export type SiteProfileRowInput = z.input<typeof SiteProfileRowSchema>;
+export type SiteRatesInput = z.input<typeof SiteRatesSchema>;
+export type LineItemCreateInput = z.input<typeof LineItemCreateSchema>;
+export type LineItemUpdateInput = z.input<typeof LineItemUpdateSchema>;
+export type ActualsInput = z.input<typeof ActualsSchema>;
+export type CatalogCreateInput = z.input<typeof CatalogCreateSchema>;
+export type CatalogUpdateInput = z.input<typeof CatalogUpdateSchema>;
+export type WhatIfChangeInput = z.input<typeof WhatIfChangeSchema>;

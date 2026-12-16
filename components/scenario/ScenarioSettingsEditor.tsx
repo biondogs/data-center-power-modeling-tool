@@ -32,8 +32,11 @@ export function ScenarioSettingsEditor({ scenarioId, assumptions }: ScenarioSett
         setError(null);
         setLoading(true);
         try {
-            const result = await updateScenarioAssumptions(scenarioId, formData);
-            if (!result?.success) setError(result?.error || 'Failed to save settings');
+            const result = await updateScenarioAssumptions(scenarioId, {
+                coolingOverhead: formData.coolingOverhead,
+                inflationRate: formData.globalInflation,
+            });
+            if (!result.success) setError(result.error);
         } catch (err) {
             console.error(err);
             setError("Failed to save settings");
