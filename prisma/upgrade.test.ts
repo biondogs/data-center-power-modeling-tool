@@ -15,9 +15,9 @@ it.each([
     ['2026q2', '2026q4', [0, 0.1, 0.1, 0]],
     ['2026Q2', '2026Q4', [0, 0.1, 0.1, 0]],
     ['2026-q2', '2026Q4', [0, 0.1, 0.1, 0]],
-    ['2026Q4', '2027-q1', [0, 0, 0, 0.1]],
+    ['2026Q4', '2027-q1', [0, 0, 0, 0.1], '2026Q4'],
     ['2026-Q3', null, [0, 0, 0.1, 0.1]],
-] as const)('preserves demand from %s to exclusive %s across the V15 upgrade', (start, end, demand) => {
+] as const)('preserves demand from %s to exclusive %s across the V15 upgrade', (start, end, demand, storedEnd?: string) => {
     const db = new DatabaseSync(':memory:');
     try {
         db.exec(migrations[0]);
@@ -49,6 +49,7 @@ it.each([
             actualStartQuarter: '2026Q2', actualEndQuarter: '2026Q4', actualQuantity: 7,
         });
         if (end === null) expect(row.endQuarter).toBeNull();
+        if (storedEnd) expect(row.endQuarter).toBe(storedEnd);
         expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     } finally {
         db.close();
