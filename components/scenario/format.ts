@@ -18,10 +18,6 @@ export const formatMw = (value: number, digits: 2 | 3 = 2) => `${formatNumber(va
 /** Thousands of dollars, the workbook's reporting unit. */
 export const formatK = (dollars: number) => `$${formatNumber(dollars / 1000, 1)}K`;
 
-/** $K below one million dollars, $M from there up. */
-export const formatMoney = (dollars: number) =>
-    Math.abs(dollars) >= 1e6 ? `$${formatNumber(dollars / 1e6, 2)}M` : formatK(dollars);
-
 export const formatRate = (perKwh: number) => `$${formatNumber(perKwh, 4)}/kWh`;
 
 export const formatPercent = (fraction: number) =>

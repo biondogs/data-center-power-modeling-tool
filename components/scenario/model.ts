@@ -1,7 +1,7 @@
 import type { Site } from "@prisma/client";
 import { CapacityAnalyzer, type CapacityConstraint, type SiteCapacityStatus } from "@/lib/engine/capacity";
 import type { SiteProjection } from "@/lib/engine/aggregator";
-import { activityMask, linePowerMw, Projector, type Deployment, type ProjectorSettings } from "@/lib/engine/projector";
+import { activityMask, type Deployment, type ProjectorSettings } from "@/lib/engine/projector";
 import { buildRateSchedule, type RateEvent, type RateRow } from "@/lib/engine/schedule";
 import { TimeUtils } from "@/lib/engine/time";
 import type { ScenarioWithDetails } from "@/lib/services/projection";
@@ -113,66 +113,24 @@ export function describeSchedule(schedule: LineSchedule): string {
         .join(", ");
 }
 
-export type LineMetrics = {
-    powerMw: number;
-    blocks: number;
-    /** Dollars paid each time the line switches on, after the capex weight. */
-    purchaseCost: number;
-    /** Purchases that fall inside the horizon, booked ahead of go-live by the purchase lead. */
-    purchases: { quarter: string; capex: number }[];
-    capexInHorizon: number;
-};
-
-export function lineMetrics(line: WorkspaceLine, settings: ProjectorSettings): LineMetrics {
-    const purchases = Projector.projectLineItem(line, settings)
-        .filter((point) => point.capex > 0)
-        .map((point) => ({ quarter: point.quarter, capex: point.capex }));
-    return {
-        powerMw: linePowerMw(line),
-        blocks: line.quantity / (line.catalogItem.serversPerBlock || 1),
-        purchaseCost: line.quantity * line.catalogItem.cost * line.capexWeight,
-        purchases,
-        capexInHorizon: purchases.reduce((sum, purchase) => sum + purchase.capex, 0),
-    };
-}
-
-/** Same definition as CapacityAnalyzer: a zero limit with load on it is over, not unknown. */
-export const utilizationOf = (point: Pick<SiteProjection, "totalItPowerMw" | "totalItCapacityMw">) =>
-    point.totalItCapacityMw ? point.totalItPowerMw / point.totalItCapacityMw : point.totalItPowerMw > 0 ? Infinity : 0;
-
 export type PowerSummary = {
     peak: SiteProjection | null;
-    /** Quarter with the highest share of the IT limit in use. */
-    tightest: SiteProjection | null;
     totalUtility: number;
     totalCapex: number;
-    purchaseQuarters: number;
 };
 
 export function powerSummary(projection: readonly SiteProjection[]): PowerSummary {
     let peak: SiteProjection | null = null;
-    let tightest: SiteProjection | null = null;
-    let totalUtility = 0, totalCapex = 0, purchaseQuarters = 0;
+    let totalUtility = 0, totalCapex = 0;
     for (const point of projection) {
         if (!peak || point.totalItPowerMw > peak.totalItPowerMw) peak = point;
-        if (!tightest || utilizationOf(point) > utilizationOf(tightest)) tightest = point;
         totalUtility += point.utilityCost;
         totalCapex += point.capex;
-        if (point.capex > 0) purchaseQuarters += 1;
     }
-    return { peak, tightest, totalUtility, totalCapex, purchaseQuarters };
+    return { peak, totalUtility, totalCapex };
 }
 
-/** The all-sites total has only a power limit, so every other constraint is switched off. */
-const ALL_SITES: Site = {
-    id: "all", scenarioId: "", name: "All sites",
-    totalItCapacityMw: 0, electricalCapacityMw: 0, liquidCoolingCapacityKw: 0, airCoolingCapacityKw: 0,
-    totalRackSpaceU: 0, usedRackSpaceU: 0, electricityRatePerKwh: 0, electricityRatePerKwy: null, inflationRate: 0,
-    baselineItPowerMw: 0, baselineMechanicalMw: 0, baselineLiquidCoolingKw: 0, baselineAirCoolingKw: 0, baselineElectricalKw: 0,
-};
-
-/** Capacity status per quarter of the profile; pass no site for the all-sites total. */
-export function capacityStatus(projection: readonly SiteProjection[], site: Site = ALL_SITES): SiteCapacityStatus {
+export function capacityStatus(projection: readonly SiteProjection[], site: Site): SiteCapacityStatus {
     return CapacityAnalyzer.analyzeSiteCapacity(site, [...projection]);
 }
 
