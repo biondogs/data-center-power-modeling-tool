@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Scenario, Site, LineItem, CatalogItem, Assumption } from "@prisma/client";
+import { CatalogItem } from "@prisma/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,13 +14,7 @@ import { ReportTable } from "@/components/scenario/ReportTable";
 import { DashboardSummary } from "./DashboardSummary";
 import { ScenarioAggregateChart } from "./ScenarioAggregateChart";
 import { ExportAllButton } from "@/components/ExportAllButton";
-
-type ScenarioWithDetails = Scenario & {
-    sites: (Site & {
-        lineItems: (LineItem & { catalogItem: CatalogItem })[]
-    })[];
-    assumptions: Assumption[];
-};
+import { projectScenario, type ScenarioWithDetails } from "@/lib/services/projection";
 
 interface DashboardViewProps {
     scenarios: ScenarioWithDetails[];
@@ -40,21 +34,9 @@ export function DashboardView({ scenarios, catalogItems, scenarioProjections }: 
     
     const projections = selectedScenario ? scenarioProjections[selectedScenario.id]?.projections || [] : [];
     
-    const siteProjections: Record<string, SiteProjection[]> = {};
-    const siteNames: Record<string, string> = {};
-    
-    if (selectedScenario) {
-        selectedScenario.sites.forEach(site => {
-            siteNames[site.id] = site.name;
-            const horizon = { horizonStart: "2024Q1", horizonEnd: "2026Q4" };
-            const { Aggregator } = require("@/lib/engine/aggregator");
-            siteProjections[site.id] = Aggregator.aggregateSite(
-                site as any,
-                selectedScenario.assumptions,
-                horizon
-            );
-        });
-    }
+    const siteProjections: Record<string, SiteProjection[]> = selectedScenario
+        ? projectScenario(selectedScenario).sites
+        : {};
     
     const activeSite = selectedScenario?.sites[0];
     const activeProjection = activeSite ? siteProjections[activeSite.id] || [] : [];

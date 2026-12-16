@@ -5,18 +5,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScenarioSelector } from "@/components/comparison/ScenarioSelector";
 import { ComparisonTable } from "@/components/comparison/ComparisonTable";
 import { ScenarioComparison } from "@/lib/engine/comparison";
-import { Aggregator, SiteProjection } from "@/lib/engine/aggregator";
-import { ProjectorSettings } from "@/lib/engine/projector";
+import { projectScenario, type ScenarioWithDetails } from "@/lib/services/projection";
 
 interface ScenarioComparisonClientProps {
-  scenarios: any[];
+  scenarios: ScenarioWithDetails[];
 }
 
 export function ScenarioComparisonClient({ scenarios }: ScenarioComparisonClientProps) {
   const [baseScenarioId, setBaseScenarioId] = useState<string>("");
   const [compareScenarioId, setCompareScenarioId] = useState<string>("");
-
-  const horizon: ProjectorSettings = { horizonStart: "2024-Q1", horizonEnd: "2027-Q4" };
 
   const comparison = useMemo(() => {
     if (!baseScenarioId || !compareScenarioId) return null;
@@ -26,8 +23,8 @@ export function ScenarioComparisonClient({ scenarios }: ScenarioComparisonClient
 
     if (!baseScenario || !compareScenario) return null;
 
-    const baseProjections = aggregateScenario(baseScenario, horizon);
-    const compareProjections = aggregateScenario(compareScenario, horizon);
+    const baseProjections = projectScenario(baseScenario).totals;
+    const compareProjections = projectScenario(compareScenario).totals;
 
     return ScenarioComparison.compareScenarios(baseScenarioId, compareScenarioId, {
       base: {
@@ -141,49 +138,5 @@ export function ScenarioComparisonClient({ scenarios }: ScenarioComparisonClient
         </>
       ) : null}
     </div>
-  );
-}
-
-function aggregateScenario(scenario: any, horizon: ProjectorSettings): SiteProjection[] {
-  const allProjections: SiteProjection[] = [];
-
-  for (const site of scenario.sites) {
-    const siteProjections = Aggregator.aggregateSite(
-      site as any,
-      scenario.assumptions as any,
-      horizon
-    );
-    allProjections.push(...siteProjections);
-  }
-
-  return aggregateByQuarter(allProjections);
-}
-
-function aggregateByQuarter(projections: SiteProjection[]): SiteProjection[] {
-  const byQuarter = new Map<string, SiteProjection>();
-
-  for (const proj of projections) {
-    if (byQuarter.has(proj.quarter)) {
-      const existing = byQuarter.get(proj.quarter)!;
-      existing.itPowerMw += proj.itPowerMw;
-      existing.totalItPowerMw += proj.totalItPowerMw;
-      existing.adjustedPowerMw += proj.adjustedPowerMw;
-      existing.mechanicalLoadMw += proj.mechanicalLoadMw;
-      existing.totalFacilityPowerMw += proj.totalFacilityPowerMw;
-      existing.usedPowerMw += proj.usedPowerMw;
-      existing.remainingPowerMw += proj.remainingPowerMw;
-      existing.utilityCost += proj.utilityCost;
-      existing.capex += proj.capex;
-
-      for (const [key, value] of Object.entries(proj.capacity)) {
-        existing.capacity[key] = (existing.capacity[key] || 0) + value;
-      }
-    } else {
-      byQuarter.set(proj.quarter, { ...proj });
-    }
-  }
-
-  return Array.from(byQuarter.values()).sort((a, b) =>
-    a.quarter.localeCompare(b.quarter)
   );
 }
