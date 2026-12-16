@@ -453,7 +453,7 @@ export async function exportScenario(scenarioId: string): Promise<{
             siteId: string;
             catalogItemId: string;
             projectTag: string | null;
-            startQuarter: string;
+            startQuarter: string | null;
             endQuarter: string | null;
             quantity: number;
             actualStartQuarter: string | null;
@@ -621,7 +621,7 @@ export async function exportAllScenarios(): Promise<{
                     id: string;
                     catalogItemId: string;
                     projectTag: string | null;
-                    startQuarter: string;
+                    startQuarter: string | null;
                     endQuarter: string | null;
                     quantity: number;
                     actualStartQuarter: string | null;

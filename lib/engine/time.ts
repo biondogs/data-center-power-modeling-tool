@@ -5,9 +5,7 @@ export type Quarter = {
 
 export class TimeUtils {
     static parse(quarterStr: string): Quarter {
-        // Expects "2024-Q1" or "2024Q1"
-        const cleaned = quarterStr.replace("-", "").toUpperCase();
-        const match = cleaned.match(/^(\d{4})Q(\d)$/);
+        const match = quarterStr.match(/^(\d{4})Q([1-4])$/);
         if (!match) {
             throw new Error(`Invalid quarter format: ${quarterStr}`);
         }

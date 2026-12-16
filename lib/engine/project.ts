@@ -26,14 +26,14 @@ export type LineItemWithCatalog = LineItem & { catalogItem: CatalogItem };
 
 export class ProjectAggregator {
     static aggregateByProject(
-        lineItems: LineItemWithCatalog[],
+        lineItems: LineItem[],
         projections: ProjectedPoint[][]
     ): ProjectPortfolio {
         const projects = new Map<string, {
             name: string;
             description: string | null;
             status: string | null;
-            lineItems: LineItemWithCatalog[];
+            lineItems: LineItem[];
             projectedPoints: ProjectedPoint[];
             siteNames: Set<string>;
         }>();
@@ -68,10 +68,11 @@ export class ProjectAggregator {
                 0
             );
 
-            const peakPowerMw = Math.max(
-                ...data.projectedPoints.map(p => p.powerMw),
-                0
-            );
+            const byQuarter = new Map<string, number>();
+            for (const point of data.projectedPoints) {
+                byQuarter.set(point.quarter, (byQuarter.get(point.quarter) ?? 0) + point.powerMw);
+            }
+            const peakPowerMw = Math.max(0, ...byQuarter.values());
 
             const startQuarters = data.lineItems
                 .map(li => li.startQuarter)
