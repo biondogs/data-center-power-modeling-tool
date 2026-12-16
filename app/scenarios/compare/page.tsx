@@ -1,8 +1,10 @@
-import { getScenarios } from "@/lib/services/data";
+import { loadSeries } from "@/components/dashboard/series";
 import { ScenarioComparisonClient } from "./ScenarioComparisonClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function ComparePage() {
-    const scenarios = await getScenarios();
+    const scenarios = await loadSeries();
 
     return <ScenarioComparisonClient scenarios={scenarios} />;
 }

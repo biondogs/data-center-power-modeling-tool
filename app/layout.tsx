@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { AppSidebar } from "@/components/layout/AppSidebar";
-import { cn } from "@/lib/utils";
-
-const inter = Inter({ subsets: ["latin"] });
+import { Toast } from "@/components/layout/Toast";
 
 export const metadata: Metadata = {
-  title: "Power Modeling Tool",
+  title: "DC Power Modeler",
   description: "Data Center Capacity & Cost Modeling",
 };
 
@@ -18,13 +15,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={cn(inter.className, "min-h-screen bg-background text-foreground")}>
+      <body className="md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-card focus:p-3">Skip to content</a>
         <AppSidebar />
-        <main className="md:pl-64 lg:pl-72 min-h-screen">
-          <div className="container py-6 px-6 md:px-8 max-w-7xl mx-auto">
-            {children}
-          </div>
+        <main id="main" className="mx-auto w-full min-w-0 max-w-screen-2xl px-4 py-6 lg:p-8">
+          {children}
         </main>
+        <Toast />
       </body>
     </html>
   );

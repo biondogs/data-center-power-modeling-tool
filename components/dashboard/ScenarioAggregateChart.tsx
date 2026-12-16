@@ -1,85 +1,35 @@
 "use client";
 
-import { SiteProjection } from "@/lib/engine/aggregator";
-import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { alignSeries } from "./metrics";
+import type { Series } from "./series";
 
-interface AggregateData {
-  quarter: string;
-  [scenarioName: string]: number | string;
-}
+const color = (index: number) => `var(--chart-${index % 5 + 1})`;
 
-interface ScenarioAggregateChartProps {
-  scenarioProjections: Record<string, {
-    name: string;
-    projections: SiteProjection[];
-  }>;
-}
-
-export function ScenarioAggregateChart({ scenarioProjections }: ScenarioAggregateChartProps) {
-  const scenarios = Object.values(scenarioProjections);
-  
-  if (scenarios.length === 0) {
-    return (
-      <Card>
-        <CardContent className="py-10 text-center text-muted-foreground">
-          No scenarios available for comparison
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const allQuarters = new Set<string>();
-  scenarios.forEach(s => {
-    s.projections.forEach(p => allQuarters.add(p.quarter));
-  });
-  
-  const sortedQuarters = Array.from(allQuarters).sort();
-  
-  const data: AggregateData[] = sortedQuarters.map(quarter => {
-    const point: AggregateData = { quarter };
-    
-    scenarios.forEach(scenario => {
-      const proj = scenario.projections.find(p => p.quarter === quarter);
-      point[scenario.name] = proj ? proj.adjustedPowerMw : 0;
-    });
-    
-    return point;
-  });
-
-  const colors = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00C49F", "#FFBB28"];
-
-  return (
-    <Card className="col-span-1">
-      <CardHeader>
-        <CardTitle>Power Comparison Across Scenarios</CardTitle>
-        <CardDescription>
-          Total adjusted power (MW) by quarter for all scenarios
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="h-[350px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="quarter" />
-              <YAxis label={{ value: 'MW', position: 'insideLeft', angle: -90, offset: 10 }} />
-              <Tooltip formatter={(value) => [`${Number(value).toFixed(2)} MW`, 'Power']} />
-              <Legend />
-              {scenarios.map((scenario, idx) => (
-                <Area
-                  key={scenario.name}
-                  type="step"
-                  dataKey={scenario.name}
-                  stroke={colors[idx % colors.length]}
-                  fill={colors[idx % colors.length]}
-                  fillOpacity={0.3}
-                />
-              ))}
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </CardContent>
-    </Card>
-  );
+export function ScenarioAggregateChart({ scenarios }: { scenarios: Series[] }) {
+  const rows = alignSeries(scenarios);
+  if (!rows.length) return <p>No site projections available.</p>;
+  return <figure className="panel p-4">
+    <h2 className="text-lg font-semibold">Quarterly IT power (MW)</h2>
+    <div className="mt-4 h-72 min-w-0">
+      <ResponsiveContainer width="100%" height="100%" minHeight={288} initialDimension={{ width: 600, height: 288 }}>
+        <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis dataKey="quarter" tickLine={false} minTickGap={24} fontSize={12} stroke="var(--muted-foreground)" />
+          <YAxis width={40} axisLine={false} tickLine={false} fontSize={12} stroke="var(--muted-foreground)" />
+          <Tooltip formatter={value => `${Number(value).toFixed(3)} MW`}
+            contentStyle={{ background: "var(--popover)", borderColor: "var(--border)", maxWidth: "70vw", overflowWrap: "anywhere" }} />
+          {scenarios.map((s, index) => <Line key={s.id} name={s.name}
+            dataKey={`points[${index}].totalItPowerMw`} stroke={color(index)} strokeWidth={2.5}
+            strokeDasharray={index % 2 ? "6 4" : undefined} dot={{ r: 2.5 }} isAnimationActive={false} />)}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+    <figcaption className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+      {scenarios.map((s, i) => <span key={s.id} className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="mr-2 inline-block size-2.5 rounded-full" style={{ background: color(i) }} />
+        {s.name} · {s.points.length ? `peak ${Math.max(...s.points.map(p => p.totalItPowerMw)).toFixed(3)} MW` : "No sites"}
+      </span>)}
+    </figcaption>
+  </figure>;
 }

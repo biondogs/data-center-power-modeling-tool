@@ -1,135 +1,32 @@
-"use client"
+import { alignSeries, thousands } from "@/components/dashboard/metrics";
+import type { Series } from "@/components/dashboard/series";
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { ComparisonResult } from "@/lib/engine/comparison"
-import { cn } from "@/lib/utils"
-
-interface ComparisonTableProps {
-  comparison: ComparisonResult
-}
-
-function formatMW(value: number): string {
-  return value.toFixed(2)
-}
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value)
-}
-
-function formatPercent(value: number): string {
-  if (!isFinite(value)) return "∞"
-  return `${value.toFixed(2)}%`
-}
-
-function getDeltaClass(delta: number): string {
-  if (delta > 0.001) return "text-green-600 font-medium"
-  if (delta < -0.001) return "text-red-600 font-medium"
-  return "text-gray-500"
-}
-
-export function ComparisonTable({ comparison }: ComparisonTableProps) {
-  const { differences, summary, baseScenario, compareScenario } = comparison
-
-  const totalBasePower = differences.reduce((sum, d) => sum + d.baseValue, 0)
-  const totalComparePower = differences.reduce((sum, d) => sum + d.compareValue, 0)
-  const totalDelta = differences.reduce((sum, d) => sum + d.delta, 0)
-
-  return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Quarter</TableHead>
-            <TableHead className="text-right">{baseScenario.name} Power (MW)</TableHead>
-            <TableHead className="text-right">{compareScenario.name} Power (MW)</TableHead>
-            <TableHead className="text-right">Delta (MW)</TableHead>
-            <TableHead className="text-right">% Change</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {differences.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                No differences found between scenarios
-              </TableCell>
-            </TableRow>
-          ) : (
-            differences.map((diff) => (
-              <TableRow key={diff.quarter}>
-                <TableCell className="font-medium">{diff.quarter}</TableCell>
-                <TableCell className="text-right">{formatMW(diff.baseValue)}</TableCell>
-                <TableCell className="text-right">{formatMW(diff.compareValue)}</TableCell>
-                <TableCell className={cn("text-right", getDeltaClass(diff.delta))}>
-                  {diff.delta > 0 ? "+" : ""}
-                  {formatMW(diff.delta)}
-                </TableCell>
-                <TableCell className={cn("text-right", getDeltaClass(diff.delta))}>
-                  {diff.delta > 0 ? "+" : ""}
-                  {formatPercent(diff.percentChange)}
-                </TableCell>
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-        <TableFooter>
-          <TableRow className="bg-muted/50">
-            <TableCell className="font-semibold">Totals / Summary</TableCell>
-            <TableCell className="text-right font-semibold">
-              {formatMW(totalBasePower)}
-            </TableCell>
-            <TableCell className="text-right font-semibold">
-              {formatMW(totalComparePower)}
-            </TableCell>
-            <TableCell className={cn("text-right font-semibold", getDeltaClass(totalDelta))}>
-              {totalDelta > 0 ? "+" : ""}
-              {formatMW(totalDelta)}
-            </TableCell>
-            <TableCell className="text-right text-muted-foreground">
-              —
-            </TableCell>
-          </TableRow>
-          <TableRow className="bg-muted/30 border-t-0">
-            <TableCell colSpan={5} className="py-2">
-              <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-                <span>
-                  Peak Power Delta:{" "}
-                  <span className={cn("font-medium", getDeltaClass(summary.peakPowerDelta))}>
-                    {summary.peakPowerDelta > 0 ? "+" : ""}
-                    {formatMW(summary.peakPowerDelta)} MW
-                  </span>
-                </span>
-                <span>
-                  Total CapEx Delta:{" "}
-                  <span className={cn("font-medium", getDeltaClass(summary.totalCapexDelta))}>
-                    {summary.totalCapexDelta > 0 ? "+" : ""}
-                    {formatCurrency(summary.totalCapexDelta)}
-                  </span>
-                </span>
-                <span>
-                  Total Utility Delta:{" "}
-                  <span className={cn("font-medium", getDeltaClass(summary.totalUtilityDelta))}>
-                    {summary.totalUtilityDelta > 0 ? "+" : ""}
-                    {formatCurrency(summary.totalUtilityDelta)}
-                  </span>
-                </span>
-              </div>
-            </TableCell>
-          </TableRow>
-        </TableFooter>
-      </Table>
+export function ComparisonTable({ base, other }: { base: Series; other: Series }) {
+  const rows = alignSeries([base, other]);
+  const peak = (s: Series) => Math.max(...s.points.map(p => p.totalItPowerMw));
+  const total = (s: Series, key: "capex" | "utilityCost") => s.points.reduce((sum, p) => sum + p[key], 0);
+  return <section className="space-y-3">
+    <h2 className="text-lg font-semibold">Changes (B − A)</h2>
+    {base.points.length && other.points.length ? <p>
+      Across respective horizons: peak IT {(peak(other) - peak(base)).toFixed(3)} MW ·
+      {" "}capex {thousands(total(other, "capex") - total(base, "capex"))} $K ·
+      {" "}utility {thousands(total(other, "utilityCost") - total(base, "utilityCost"))} $K
+    </p> : <p>Both scenarios need sites for a full comparison.</p>}
+    <p className="text-muted-foreground">A dash means a quarter is unavailable or the percentage has no nonzero reference.</p>
+    <div className="panel overflow-x-auto" role="region" aria-label="Quarterly changes" tabIndex={0}>
+      <table className="model-table text-right">
+        <thead><tr><th className="sticky left-0 bg-muted">Quarter</th><th>A IT (MW)</th><th>B IT (MW)</th><th>Δ IT (MW)</th>
+          <th>Δ IT (%)</th><th>Δ adjusted (MW)</th><th>Δ utility ($K)</th><th>Δ capex ($K)</th></tr></thead>
+        <tbody>{rows.map(({ quarter, points: [a, b] }) => <tr key={quarter}>
+          <th className="sticky left-0 bg-card">{quarter}</th>
+          <td>{a?.totalItPowerMw.toFixed(3) ?? "—"}</td><td>{b?.totalItPowerMw.toFixed(3) ?? "—"}</td>
+          <td>{a && b ? (b.totalItPowerMw - a.totalItPowerMw).toFixed(3) : "—"}</td>
+          <td>{a?.totalItPowerMw && b ? ((b.totalItPowerMw / a.totalItPowerMw - 1) * 100).toFixed(2) : "—"}</td>
+          <td>{a && b ? (b.adjustedPowerMw - a.adjustedPowerMw).toFixed(3) : "—"}</td>
+          <td>{a && b ? thousands(b.utilityCost - a.utilityCost) : "—"}</td>
+          <td>{a && b ? thousands(b.capex - a.capex) : "—"}</td>
+        </tr>)}</tbody>
+      </table>
     </div>
-  )
+  </section>;
 }
