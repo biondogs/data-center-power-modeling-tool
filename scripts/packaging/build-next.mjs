@@ -5,10 +5,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-const { migrate } = require('../../electron/migrate.cjs');
+import { migrate } from '../../electron/migrate.mjs';
 
 const root = process.cwd();
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dcpm-build-'));

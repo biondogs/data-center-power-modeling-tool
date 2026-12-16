@@ -1,17 +1,17 @@
-'use strict';
 // Electron shell: migrates/seeds the user's SQLite DB, runs the Next.js standalone
 // server as an ELECTRON_RUN_AS_NODE child on a free localhost port, and shows it.
-const { app, BrowserWindow, dialog, shell } = require('electron');
-const { spawn } = require('node:child_process');
-const fs = require('node:fs');
-const net = require('node:net');
-const path = require('node:path');
-const { migrate } = require('./migrate.cjs');
+import { app, BrowserWindow, dialog, shell } from 'electron';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { migrate } from './migrate.mjs';
 
 const DEV_URL = process.env.DCPM_DEV_URL;
 const READY_TIMEOUT_MS = 60_000;
 
-const rootDir = path.join(__dirname, '..');
+const rootDir = path.join(import.meta.dirname, '..');
 const serverDir = app.isPackaged
   ? path.join(process.resourcesPath, 'server')
   : path.join(rootDir, '.next', 'standalone');
@@ -45,11 +45,11 @@ function freePort() {
 // the parent dying (disconnect) so a crashed shell never leaves an orphan server.
 function runNode(script, { cwd, env, ipcGuard = false }) {
   const args = ipcGuard
-    ? ['-e', "process.on('disconnect',()=>process.exit(0));require(process.env.DCPM_ENTRY)"]
+    ? ['-e', "process.on('disconnect',()=>process.exit(0));import(process.env.DCPM_ENTRY)"]
     : [script];
   const child = spawn(process.execPath, args, {
     cwd,
-    env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: '1', DCPM_ENTRY: script },
+    env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: '1', DCPM_ENTRY: pathToFileURL(script).href },
     stdio: ipcGuard ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });

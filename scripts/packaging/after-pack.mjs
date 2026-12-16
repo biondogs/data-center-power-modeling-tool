@@ -1,15 +1,15 @@
 // electron-builder afterPack hook: copies the Next.js standalone server (incl. its
 // node_modules and .next dirs, which extraResources filters out) plus the bundled
 // seed into <resources>/server, keeping only the Prisma engines for the target OS.
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
 
 const ENGINE_FOR = {
   darwin: /^libquery_engine-darwin.*\.dylib\.node$/,
   win32: /^query_engine-windows\.dll\.node$/,
 };
 
-exports.default = async function afterPack(context) {
+export default async function afterPack(context) {
   const root = context.packager.projectDir;
   const platform = context.electronPlatformName;
   const resources =
@@ -30,4 +30,4 @@ exports.default = async function afterPack(context) {
   const engines = fs.readdirSync(engineDir).filter((f) => f.includes('query_engine'));
   if (engines.length === 0) throw new Error(`afterPack: no Prisma engine for ${platform} in ${engineDir}`);
   console.log(`  • afterPack copied server -> ${serverDir} (engines: ${engines.join(', ')})`);
-};
+}
