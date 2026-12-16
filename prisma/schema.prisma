@@ -19,6 +19,7 @@ model CatalogItem {
   // Power & Cost Specs (per server/unit)
   powerKw     Float    // Power per server in kW
   cost        Float    // Capital cost per unit
+  serversPerBlock Int @default(1)
 
   // Capacity Specs
   capacityType String? // e.g. "GPU", "Cores", "TB"
@@ -43,6 +44,8 @@ model Scenario {
   name        String
   description String?
   isBase      Boolean  @default(false)
+  sourceVersion Int?
+  sourceSha256 String?
 
   // Global horizon settings
   horizonStart String  @default("2024Q1")
@@ -92,6 +95,8 @@ model Site {
   baselineElectricalKw    Float @default(0)  // Existing electrical load
 
   lineItems   LineItem[]
+  profiles    SiteQuarterProfile[]
+  rates       SiteQuarterRate[]
 
   @@unique([scenarioId, name])
 }
@@ -106,9 +111,17 @@ model LineItem {
   catalogItem   CatalogItem @relation(fields: [catalogItemId], references: [id])
 
   projectTag    String?  // Project identifier
-  startQuarter  String   // Format: "2024Q1"
-  endQuarter    String?  // null = indefinite or until projection end
-  quantity      Int
+  sourceRow     Int?
+  startQuarter  String?  // YYYYQN; null without a mask means unscheduled
+  endQuarter    String?  // Inclusive last active quarter (formerly exclusive); null = indefinite
+  quantity      Float    // Servers, including fractional blocks and servers
+  powerMwOverride Float?
+  typeOverride String?
+  capacityOverride Float?
+  capexWeight Int @default(1)
+  capacityWeight Int @default(1)
+  utilityExempt Boolean @default(false)
+  activities LineItemActivity[] // Nonempty mask supersedes both bounds
 
   // Historical tracking - actuals vs planned
   actualStartQuarter  String?  // When deployment actually started
@@ -120,13 +133,43 @@ model LineItem {
   updatedAt     DateTime @updatedAt
 }
 
-// Scenario Assumptions (global settings)
+model LineItemActivity {
+  lineItemId String
+  lineItem LineItem @relation(fields: [lineItemId], references: [id], onDelete: Cascade)
+  quarter String
+
+  @@id([lineItemId, quarter])
+}
+
+model SiteQuarterProfile {
+  siteId String
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  quarter String
+  totalItCapacityMw Float
+  legacyItLoadMw Float
+  mechanicalLoadMw Float?
+  adjustedMwOverride Float?
+
+  @@id([siteId, quarter])
+}
+
+model SiteQuarterRate {
+  siteId String
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  quarter String
+  ratePerKwh Float
+
+  @@id([siteId, quarter])
+}
+
+// Scenario defaults: cooling_overhead = 0.20 (cost increment),
+// inflation_rate = 0.10, purchase_lead_quarters = 1.
 model Assumption {
   id          String   @id @default(uuid())
   scenarioId  String
   scenario    Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
 
-  key         String   // e.g., "cooling_overhead_multiplier"
+  key         String
   value       Float
 
   @@unique([scenarioId, key])
