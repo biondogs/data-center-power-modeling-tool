@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { updateSiteSettings } from "@/lib/actions";
+import { updateSite } from "@/lib/actions";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Save, AlertTriangle } from "lucide-react";
 
@@ -31,8 +31,8 @@ export function SiteSettingsEditor({ site }: SiteSettingsEditorProps) {
         setError(null);
         setLoading(true);
         try {
-            const result = await updateSiteSettings(site.id, formData);
-            if (!result?.success) setError(result?.error || 'Failed to save settings');
+            const result = await updateSite(site.id, formData);
+            if (!result.success) setError(result.error);
         } catch (err) {
             console.error(err);
             setError('Failed to save settings');

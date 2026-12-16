@@ -75,12 +75,20 @@ export function CatalogList({ initialItems }: CatalogListProps) {
     const idsToDelete = Array.from(selectedIds);
     const result = await deleteCatalogItems(idsToDelete);
     setIsDeleting(false);
-    setDeleteResult(result);
-
-    if (result.success) {
-      setItems(items.filter((i) => !selectedIds.has(i.id)));
-      setSelectedIds(new Set());
+    if (!result.success) {
+      setDeleteResult({ success: false, deletedCount: 0, failedCount: idsToDelete.length, errors: [result.error] });
+      return;
     }
+    const { deletedIds = [], failed = [] } = result.data ?? {};
+    setDeleteResult({
+      success: failed.length === 0,
+      deletedCount: deletedIds.length,
+      failedCount: failed.length,
+      errors: failed.map((f) => f.error),
+    });
+    const deleted = new Set(deletedIds);
+    setItems(items.filter((i) => !deleted.has(i.id)));
+    setSelectedIds(new Set());
   };
 
   const handleCloseResultDialog = () => {

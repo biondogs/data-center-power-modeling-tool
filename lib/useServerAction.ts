@@ -3,9 +3,14 @@
 import { useCallback, useRef, useState } from "react";
 
 /** Standard result shape every server action should return. */
-export type ActionResult<T = void> =
-  | { success: true; data?: T; message?: string }
-  | { success: false; error: string; errors?: string[] };
+export type ActionFailure = {
+  success: false;
+  error: string;
+  /** Validation messages keyed by dotted input path, e.g. "endQuarter" or "0.lineItem.quantity". */
+  fieldErrors?: Record<string, string[]>;
+};
+
+export type ActionResult<T = void> = { success: true; data?: T } | ActionFailure;
 
 /** Options for the hook's behavior. */
 export interface UseServerActionOptions<TData> {

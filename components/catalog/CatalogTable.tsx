@@ -4,7 +4,7 @@ import { CatalogItem } from "@prisma/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
-import { deleteCatalogItem } from "@/lib/actions";
+import { deleteCatalogItems } from "@/lib/actions";
 import { CatalogDialog } from "./CatalogDialog";
 import { useState } from "react";
 
@@ -20,9 +20,9 @@ export function CatalogTable({ items }: CatalogTableProps) {
 
         setDeletingId(id);
         try {
-            await deleteCatalogItem(id);
-        } catch (e) {
-            alert("Could not delete item. It might be in use.");
+            const result = await deleteCatalogItems([id]);
+            const error = result.success ? result.data?.failed[0]?.error : result.error;
+            if (error) alert(error);
         } finally {
             setDeletingId(null);
         }

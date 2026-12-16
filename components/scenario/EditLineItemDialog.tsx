@@ -34,19 +34,23 @@ export function EditLineItemDialog({ lineItem, catalogItems }: EditLineItemDialo
         setError(null);
         
         const catalogItemId = formData.get("catalogItemId") as string;
-        const quantity = parseInt(formData.get("quantity") as string);
+        const quantity = parseFloat(formData.get("quantity") as string);
         const startQuarter = formData.get("startQuarter") as string;
         const endQuarter = formData.get("endQuarter") as string;
         const projectTag = formData.get("projectTag") as string;
 
         try {
-            await updateLineItem(lineItem.id, {
+            const result = await updateLineItem(lineItem.id, {
                 catalogItemId,
                 quantity,
                 startQuarter,
                 endQuarter: endQuarter || null,
                 projectTag
             });
+            if (!result.success) {
+                setError(result.error);
+                return;
+            }
             router.refresh();
             setOpen(false);
         } catch (err) {

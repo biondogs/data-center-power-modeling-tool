@@ -1,433 +1,114 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { exportScenario, exportAllScenarios } from './actions';
-import { prisma } from './db';
+import { exportAllScenarios, exportScenario } from './actions';
 
-// Mock prisma
-vi.mock('./db', () => ({
+const { prisma } = vi.hoisted(() => ({
     prisma: {
-        scenario: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-        },
-        lineItem: {
-            findMany: vi.fn(),
-        },
-        catalogItem: {
-            findMany: vi.fn(),
-        },
-    }
+        scenario: { findUnique: vi.fn(), findMany: vi.fn() },
+        catalogItem: { findMany: vi.fn() },
+    },
 }));
 
-describe('Export Functionality', () => {
+vi.mock('@/lib/db', () => ({ prisma }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+const lineItem = (id: string, catalogItemId: string) => ({
+    id, catalogItemId, projectTag: 'P1', sourceRow: 12, startQuarter: null, endQuarter: null,
+    quantity: 2.5, powerMwOverride: null, typeOverride: null, capacityOverride: null,
+    capexWeight: 1, capacityWeight: 1, utilityExempt: true,
+    actualStartQuarter: null, actualEndQuarter: null, actualQuantity: null, varianceNotes: null,
+    activities: [{ quarter: '2024Q2' }, { quarter: '2024Q3' }],
+});
+
+const scenario = {
+    id: 'scenario-1', name: 'Test Scenario', description: null, isBase: false,
+    horizonStart: '2024Q1', horizonEnd: '2024Q4', sourceVersion: 15, sourceSha256: 'abc',
+    assumptions: [{ key: 'cooling_overhead', value: 0.2 }, { key: 'inflation_rate', value: 0 }],
+    sites: [{
+        id: 'site-1', name: 'BayView', totalItCapacityMw: 12,
+        profiles: [{ quarter: '2024Q1', totalItCapacityMw: 12, legacyItLoadMw: 1, mechanicalLoadMw: 0.5, adjustedMwOverride: 0 }],
+        rates: [{ quarter: '2024Q1', ratePerKwh: 0.1 }],
+        lineItems: [lineItem('li-1', 'cat-1'), lineItem('li-2', 'cat-1'), lineItem('li-3', 'cat-2')],
+    }],
+};
+
+const catalogItems = [
+    { id: 'cat-1', name: 'H100', category: 'GPU', powerKw: 10.2, cost: 250000, serversPerBlock: 8 },
+    { id: 'cat-2', name: 'Storage', category: 'Hdisk', powerKw: 1, cost: 1000, serversPerBlock: 1 },
+];
+
+describe('export actions', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.resetAllMocks();
     });
 
     describe('exportScenario', () => {
-        const mockScenario = {
-            id: 'scenario-1',
-            name: 'Test Scenario',
-            description: 'A test scenario',
-            horizonStart: '2024-Q1',
-            horizonEnd: '2024-Q4',
-            isBase: false,
-            sites: [
-                {
-                    id: 'site-1',
-                    name: 'Test Site',
-                    totalItCapacityMw: 10,
-                    electricalCapacityMw: 12,
-                    electricityRatePerKwh: 0.10,
-                    inflationRate: 0.03,
-                    baselineItPowerMw: 1,
-                    baselineMechanicalMw: 0.5,
-                    liquidCoolingCapacityKw: 100,
-                    airCoolingCapacityKw: 200,
-                    totalRackSpaceU: 42,
-                    usedRackSpaceU: 20,
-                    baselineLiquidCoolingKw: 10,
-                    baselineAirCoolingKw: 20,
-                    baselineElectricalKw: 100,
-                }
-            ],
-            assumptions: [
-                { key: 'cooling_overhead', value: 1.5 },
-                { key: 'inflation_rate', value: 0.03 }
-            ]
-        };
-
-        const mockLineItems = [
-            {
-                id: 'line-1',
-                siteId: 'site-1',
-                catalogItemId: 'catalog-1',
-                projectTag: 'Project-A',
-                startQuarter: '2024-Q1',
-                endQuarter: '2024-Q2',
-                quantity: 5,
-                actualStartQuarter: null,
-                actualEndQuarter: null,
-                actualQuantity: null,
-                varianceNotes: null,
-            }
-        ];
-
-        const mockCatalogItems = [
-            {
-                id: 'catalog-1',
-                name: 'H100-8',
-                category: 'GPU',
-                model: 'H100',
-                vendor: 'NVIDIA',
-                powerKw: 12.5,
-                cost: 250000,
-                capacityType: 'GPU',
-                capacityVal: 8,
-                liquidCoolingCapacityKw: 500,
-                airCoolingCapacityKw: null,
-                rackSpaceU: 2,
-                electricalCapacityKw: 15,
-            }
-        ];
-
-        it('should export a scenario with all related data', async () => {
-            vi.mocked(prisma.scenario.findUnique).mockResolvedValue(mockScenario as any);
-            vi.mocked(prisma.lineItem.findMany).mockResolvedValue(mockLineItems as any);
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
+        it('exports profiles, rates, activity masks and only the referenced catalog items', async () => {
+            prisma.scenario.findUnique.mockResolvedValue(scenario);
+            prisma.catalogItem.findMany.mockResolvedValue(catalogItems);
 
             const result = await exportScenario('scenario-1');
 
-            expect(result.success).toBe(true);
-            expect(result.data).toBeDefined();
-            expect(result.data?.scenario.id).toBe('scenario-1');
-            expect(result.data?.scenario.name).toBe('Test Scenario');
-            expect(result.data?.sites).toHaveLength(1);
-            expect(result.data?.assumptions).toHaveLength(2);
-            expect(result.data?.lineItems).toHaveLength(1);
-            expect(result.data?.catalogItems).toHaveLength(1);
+            if (!result.success) throw new Error(result.error);
+            expect(result.data).toMatchObject({ version: '2.0', scenario, catalogItems });
+            expect(new Date(result.data?.exportDate ?? '').toISOString()).toBe(result.data?.exportDate);
+            expect(prisma.catalogItem.findMany).toHaveBeenCalledWith({
+                where: { id: { in: ['cat-1', 'cat-2'] } }, orderBy: { name: 'asc' },
+            });
+            const include = prisma.scenario.findUnique.mock.calls[0][0].include;
+            expect(Object.keys(include.sites.include).sort()).toEqual(['lineItems', 'profiles', 'rates']);
+            expect(include.sites.include.lineItems.include.activities).toBeDefined();
         });
 
-        it('should return error for non-existent scenario', async () => {
-            vi.mocked(prisma.scenario.findUnique).mockResolvedValue(null);
+        it('skips the catalog query when the scenario has no line items', async () => {
+            prisma.scenario.findUnique.mockResolvedValue({ ...scenario, sites: [{ ...scenario.sites[0], lineItems: [] }] });
 
-            const result = await exportScenario('non-existent');
+            const result = await exportScenario('scenario-1');
+
+            expect(result.success && result.data?.catalogItems).toEqual([]);
+            expect(prisma.catalogItem.findMany).not.toHaveBeenCalled();
+        });
+
+        it('reports a missing scenario', async () => {
+            prisma.scenario.findUnique.mockResolvedValue(null);
+
+            expect(await exportScenario('missing')).toEqual({ success: false, error: 'Scenario not found' });
+        });
+
+        it('rejects a blank id without querying', async () => {
+            const result = await exportScenario('');
 
             expect(result.success).toBe(false);
-            expect(result.error).toBe('Scenario not found');
+            expect(prisma.scenario.findUnique).not.toHaveBeenCalled();
         });
 
-        it('should handle empty line items gracefully', async () => {
-            const scenarioWithNoLineItems = { ...mockScenario };
-            vi.mocked(prisma.scenario.findUnique).mockResolvedValue(scenarioWithNoLineItems as any);
-            vi.mocked(prisma.lineItem.findMany).mockResolvedValue([]);
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue([]);
+        it('reports database errors', async () => {
+            prisma.scenario.findUnique.mockRejectedValue(new Error('Database connection failed'));
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-            const result = await exportScenario('scenario-1');
-
-            expect(result.success).toBe(true);
-            expect(result.data?.lineItems).toHaveLength(0);
-            expect(result.data?.catalogItems).toHaveLength(0);
-        });
-
-        it('should handle database errors gracefully', async () => {
-            vi.mocked(prisma.scenario.findUnique).mockRejectedValue(new Error('Database error'));
-
-            const result = await exportScenario('scenario-1');
-
-            expect(result.success).toBe(false);
-            expect(result.error).toBe('Failed to export scenario');
-        });
-
-        it('should include complete scenario metadata', async () => {
-            vi.mocked(prisma.scenario.findUnique).mockResolvedValue(mockScenario as any);
-            vi.mocked(prisma.lineItem.findMany).mockResolvedValue([]);
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue([]);
-
-            const result = await exportScenario('scenario-1');
-
-            expect(result.success).toBe(true);
-            expect(result.data?.scenario).toMatchObject({
-                id: 'scenario-1',
-                name: 'Test Scenario',
-                description: 'A test scenario',
-                horizonStart: '2024-Q1',
-                horizonEnd: '2024-Q4',
-                isBase: false,
-            });
-        });
-
-        it('should include complete site data', async () => {
-            vi.mocked(prisma.scenario.findUnique).mockResolvedValue(mockScenario as any);
-            vi.mocked(prisma.lineItem.findMany).mockResolvedValue([]);
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue([]);
-
-            const result = await exportScenario('scenario-1');
-
-            expect(result.success).toBe(true);
-            expect(result.data?.sites[0]).toMatchObject({
-                id: 'site-1',
-                name: 'Test Site',
-                totalItCapacityMw: 10,
-                electricalCapacityMw: 12,
-            });
-        });
-
-        it('should include complete line item data with actuals tracking', async () => {
-            vi.mocked(prisma.scenario.findUnique).mockResolvedValue(mockScenario as any);
-            vi.mocked(prisma.lineItem.findMany).mockResolvedValue(mockLineItems as any);
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-
-            const result = await exportScenario('scenario-1');
-
-            expect(result.success).toBe(true);
-            expect(result.data?.lineItems[0]).toMatchObject({
-                id: 'line-1',
-                siteId: 'site-1',
-                catalogItemId: 'catalog-1',
-                projectTag: 'Project-A',
-                quantity: 5,
-                actualStartQuarter: null,
-                actualEndQuarter: null,
-                actualQuantity: null,
-                varianceNotes: null,
-            });
-        });
-
-        it('should include complete catalog item data', async () => {
-            vi.mocked(prisma.scenario.findUnique).mockResolvedValue(mockScenario as any);
-            vi.mocked(prisma.lineItem.findMany).mockResolvedValue(mockLineItems as any);
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-
-            const result = await exportScenario('scenario-1');
-
-            expect(result.success).toBe(true);
-            expect(result.data?.catalogItems[0]).toMatchObject({
-                id: 'catalog-1',
-                name: 'H100-8',
-                category: 'GPU',
-                powerKw: 12.5,
-                cost: 250000,
-            });
+            expect(await exportScenario('scenario-1')).toEqual({ success: false, error: 'Database connection failed' });
         });
     });
 
     describe('exportAllScenarios', () => {
-        const mockCatalogItems = [
-            {
-                id: 'catalog-1',
-                name: 'H100-8',
-                category: 'GPU',
-                model: 'H100',
-                vendor: 'NVIDIA',
-                powerKw: 12.5,
-                cost: 250000,
-                capacityType: 'GPU',
-                capacityVal: 8,
-                liquidCoolingCapacityKw: 500,
-                airCoolingCapacityKw: null,
-                rackSpaceU: 2,
-                electricalCapacityKw: 15,
-            }
-        ];
-
-        const mockScenarios = [
-            {
-                id: 'scenario-1',
-                name: 'Scenario One',
-                description: 'First scenario',
-                horizonStart: '2024-Q1',
-                horizonEnd: '2024-Q4',
-                isBase: true,
-                sites: [
-                    {
-                        id: 'site-1',
-                        name: 'Site One',
-                        totalItCapacityMw: 10,
-                        electricalCapacityMw: 12,
-                        electricityRatePerKwh: 0.10,
-                        inflationRate: 0.03,
-                        baselineItPowerMw: 1,
-                        baselineMechanicalMw: 0.5,
-                        liquidCoolingCapacityKw: 100,
-                        airCoolingCapacityKw: 200,
-                        totalRackSpaceU: 42,
-                        usedRackSpaceU: 20,
-                        baselineLiquidCoolingKw: 10,
-                        baselineAirCoolingKw: 20,
-                        baselineElectricalKw: 100,
-                        lineItems: [
-                            {
-                                id: 'line-1',
-                                catalogItemId: 'catalog-1',
-                                projectTag: 'Project-A',
-                                startQuarter: '2024-Q1',
-                                endQuarter: '2024-Q2',
-                                quantity: 5,
-                                actualStartQuarter: null,
-                                actualEndQuarter: null,
-                                actualQuantity: null,
-                                varianceNotes: null,
-                            }
-                        ]
-                    }
-                ],
-                assumptions: [
-                    { key: 'cooling_overhead', value: 1.5 }
-                ]
-            }
-        ];
-
-        it('should export all catalog items and scenarios', async () => {
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue(mockScenarios as any);
+        it('exports the full catalog and every scenario with the new tables', async () => {
+            prisma.catalogItem.findMany.mockResolvedValue(catalogItems);
+            prisma.scenario.findMany.mockResolvedValue([scenario]);
 
             const result = await exportAllScenarios();
 
-            expect(result.success).toBe(true);
-            expect(result.data).toBeDefined();
-            expect(result.data?.catalogItems).toHaveLength(1);
-            expect(result.data?.scenarios).toHaveLength(1);
+            if (!result.success) throw new Error(result.error);
+            expect(result.data).toMatchObject({ version: '2.0', catalogItems, scenarios: [scenario] });
+            const query = prisma.scenario.findMany.mock.calls[0][0];
+            expect(query.orderBy).toEqual({ createdAt: 'desc' });
+            expect(Object.keys(query.include.sites.include).sort()).toEqual(['lineItems', 'profiles', 'rates']);
         });
 
-        it('should include export metadata', async () => {
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue(mockScenarios as any);
+        it('reports database errors', async () => {
+            prisma.catalogItem.findMany.mockRejectedValue(new Error('Database error'));
+            prisma.scenario.findMany.mockResolvedValue([]);
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(true);
-            expect(result.data?.exportDate).toBeDefined();
-            expect(result.data?.version).toBe('1.0');
-            // Verify exportDate is a valid ISO string
-            expect(() => new Date(result.data?.exportDate || '')).not.toThrow();
-        });
-
-        it('should include nested site data with line items', async () => {
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue(mockScenarios as any);
-
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(true);
-            expect(result.data?.scenarios[0].sites).toHaveLength(1);
-            expect(result.data?.scenarios[0].sites[0].lineItems).toHaveLength(1);
-        });
-
-        it('should include assumptions for each scenario', async () => {
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue(mockScenarios as any);
-
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(true);
-            expect(result.data?.scenarios[0].assumptions).toHaveLength(1);
-            expect(result.data?.scenarios[0].assumptions[0]).toMatchObject({
-                key: 'cooling_overhead',
-                value: 1.5
-            });
-        });
-
-        it('should handle empty database gracefully', async () => {
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue([]);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue([]);
-
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(true);
-            expect(result.data?.catalogItems).toHaveLength(0);
-            expect(result.data?.scenarios).toHaveLength(0);
-        });
-
-        it('should handle database errors gracefully', async () => {
-            vi.mocked(prisma.catalogItem.findMany).mockRejectedValue(new Error('Database error'));
-
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(false);
-            expect(result.error).toBe('Failed to export all scenarios');
-        });
-
-        it('should include complete catalog item specifications', async () => {
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue([]);
-
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(true);
-            expect(result.data?.catalogItems[0]).toMatchObject({
-                id: 'catalog-1',
-                name: 'H100-8',
-                category: 'GPU',
-                model: 'H100',
-                vendor: 'NVIDIA',
-                powerKw: 12.5,
-                cost: 250000,
-                capacityType: 'GPU',
-                capacityVal: 8,
-                rackSpaceU: 2,
-                electricalCapacityKw: 15,
-            });
-        });
-
-        it('should include complete scenario with all nested data', async () => {
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue([]);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue(mockScenarios as any);
-
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(true);
-            const scenario = result.data?.scenarios[0];
-            expect(scenario).toMatchObject({
-                id: 'scenario-1',
-                name: 'Scenario One',
-                description: 'First scenario',
-                horizonStart: '2024-Q1',
-                horizonEnd: '2024-Q4',
-                isBase: true,
-            });
-            expect(scenario?.sites).toHaveLength(1);
-            expect(scenario?.sites[0].lineItems).toHaveLength(1);
-            expect(scenario?.assumptions).toHaveLength(1);
-        });
-
-        it('should handle multiple scenarios', async () => {
-            const multipleScenarios = [
-                ...mockScenarios,
-                {
-                    ...mockScenarios[0],
-                    id: 'scenario-2',
-                    name: 'Scenario Two',
-                    isBase: false,
-                }
-            ];
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue(multipleScenarios as any);
-
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(true);
-            expect(result.data?.scenarios).toHaveLength(2);
-        });
-
-        it('should handle scenarios with multiple sites', async () => {
-            const scenarioWithMultipleSites = {
-                ...mockScenarios[0],
-                sites: [
-                    ...mockScenarios[0].sites,
-                    {
-                        ...mockScenarios[0].sites[0],
-                        id: 'site-2',
-                        name: 'Site Two',
-                    }
-                ]
-            };
-            vi.mocked(prisma.catalogItem.findMany).mockResolvedValue(mockCatalogItems as any);
-            vi.mocked(prisma.scenario.findMany).mockResolvedValue([scenarioWithMultipleSites] as any);
-
-            const result = await exportAllScenarios();
-
-            expect(result.success).toBe(true);
-            expect(result.data?.scenarios[0].sites).toHaveLength(2);
+            expect(await exportAllScenarios()).toEqual({ success: false, error: 'Database error' });
         });
     });
 });

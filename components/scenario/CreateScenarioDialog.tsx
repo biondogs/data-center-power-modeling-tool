@@ -19,13 +19,12 @@ import { Plus } from "lucide-react";
 
 export function CreateScenarioDialog({ triggerLabel }: { triggerLabel?: string }) {
     const [open, setOpen] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const handleSubmit = async (formData: FormData) => {
-        try {
-            await createScenario(formData);
-        } catch {
-            // redirect or error - Next.js handles it
-        }
+        setError(null);
+        const result = await createScenario(formData);
+        if (result && !result.success) setError(result.error);
     };
 
     return (
@@ -57,6 +56,7 @@ export function CreateScenarioDialog({ triggerLabel }: { triggerLabel?: string }
                             <Textarea id="description" name="description" className="col-span-3" placeholder="Optional notes" />
                         </div>
                     </div>
+                    {error && <p className="text-sm text-destructive pb-4">{error}</p>}
                     <DialogFooter>
                         <Button type="submit">Create</Button>
                     </DialogFooter>
