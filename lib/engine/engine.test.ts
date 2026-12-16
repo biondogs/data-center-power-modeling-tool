@@ -11,6 +11,7 @@ function createMockCatalogItem(overrides: Partial<CatalogItem> = {}): CatalogIte
         category: 'GPU',
         vendor: 'SMC',
         model: 'H100',
+        serversPerBlock: 8,
         powerKw: 12.5,
         cost: 250000,
         capacityType: 'GPU',
@@ -69,9 +70,9 @@ function createMockSite(overrides: Partial<SiteWithLineItems> = {}): SiteWithLin
 
 describe('TimeUtils', () => {
     describe('parse', () => {
-        it('should parse "2024-Q1" format', () => {
-            const result = TimeUtils.parse('2024-Q1');
-            expect(result).toEqual({ year: 2024, q: 1 });
+        it('rejects hyphenated and out-of-range quarters', () => {
+            expect(() => TimeUtils.parse('2024-Q1')).toThrow('Invalid quarter format');
+            expect(() => TimeUtils.parse('2024Q5')).toThrow('Invalid quarter format');
         });
 
         it('should parse "2024Q1" format', () => {
@@ -171,13 +172,13 @@ describe('Projector', () => {
                 quarter: '2024Q1',
                 activeUnits: 10,
                 powerMw: 0.125,
-                capex: 2500000,
+                capex: 0,
                 projectTag: 'AI-Training'
             });
 
             expect(result[0].powerMw).toBe(0.125);
             expect(result[2].powerMw).toBe(0.125);
-            expect(result[3].powerMw).toBe(0);
+            expect(result[3].powerMw).toBe(0.125);
 
             expect(result[4].activeUnits).toBe(0);
             expect(result[4].powerMw).toBe(0);
@@ -217,7 +218,7 @@ describe('Projector', () => {
 
 describe('Aggregator', () => {
     const assumptions: Assumption[] = [
-        { id: '1', scenarioId: 'scenario1', key: 'cooling_overhead', value: 1.35 },
+        { id: '1', scenarioId: 'scenario1', key: 'cooling_overhead', value: 0.20 },
         { id: '2', scenarioId: 'scenario1', key: 'inflation_rate', value: 0.10 }
     ];
 
@@ -240,31 +241,33 @@ describe('Aggregator', () => {
             expect(q1.quarter).toBe('2024Q1');
             expect(q1.itPowerMw).toBe(0.125);
             expect(q1.baselineItPowerMw).toBe(2);
-            expect(q1.totalItPowerMw).toBe(2.125);
-            expect(q1.adjustedPowerMw).toBeCloseTo(2.86875);
-            expect(q1.mechanicalLoadMw).toBeCloseTo(0.74375);
+            expect(q1.totalItPowerMw).toBe(0.125);
+            expect(q1.adjustedPowerMw).toBeCloseTo(0.125);
+            expect(q1.mechanicalLoadMw).toBeCloseTo(0.8);
 
             expect(q1.availablePowerMw).toBe(10);
             expect(q1.usedPowerMw).toBe(0.125);
-            expect(q1.remainingPowerMw).toBeCloseTo(9.875);
+            expect(q1.remainingPowerMw).toBeCloseTo(11.875);
 
-            expect(q1.capex).toBe(2500000);
+            expect(q1.capex).toBe(0);
             expect(result[1].capex).toBe(0);
         });
 
-        it('should apply inflation to electricity rates', () => {
+        it('steps rates in July, not January', () => {
             const catalogItem = createMockCatalogItem();
             const site = createMockSite({
                 lineItems: [createMockLineItem(catalogItem)]
             });
             const result = Aggregator.aggregateSite(site, assumptions, {
                 ...settings,
-                horizonEnd: '2025Q1'
+                horizonEnd: '2025Q3'
             });
 
             expect(result[0].electricityRatePerKwh).toBe(0.10);
             const q1_2025 = result.find(r => r.quarter === '2025Q1');
+            expect(result[2].electricityRatePerKwh).toBeCloseTo(0.11);
             expect(q1_2025?.electricityRatePerKwh).toBeCloseTo(0.11);
+            expect(result[6].electricityRatePerKwh).toBeCloseTo(0.121);
         });
 
         it('should calculate utility costs', () => {
@@ -276,7 +279,7 @@ describe('Aggregator', () => {
             const q1 = result[0];
 
             expect(q1.utilityCost).toBeGreaterThan(0);
-            expect(q1.utilityCost).toBeCloseTo(628687, 0);
+            expect(q1.utilityCost).toBeCloseTo(32850, 0);
         });
 
         it('should track capacity by type', () => {
@@ -299,7 +302,7 @@ describe('Aggregator', () => {
             expect(result[0].projectBreakdown).toBeDefined();
             expect(result[0].projectBreakdown?.['AI-Training']).toMatchObject({
                 powerMw: 0.125,
-                capex: 2500000,
+                capex: 0,
                 quantity: 10
             });
         });
@@ -310,7 +313,7 @@ describe('Aggregator', () => {
 
             expect(result[0].itPowerMw).toBe(0);
             expect(result[0].capex).toBe(0);
-            expect(result[0].totalItPowerMw).toBe(2);
+            expect(result[0].totalItPowerMw).toBe(0);
         });
 
         it('should handle missing assumptions with defaults', () => {
@@ -320,7 +323,7 @@ describe('Aggregator', () => {
             });
             const result = Aggregator.aggregateSite(site, [], settings);
 
-            expect(result[0].adjustedPowerMw).toBeGreaterThan(result[0].totalItPowerMw);
+            expect(result[0].utilityCost).toBeCloseTo(32850);
         });
     });
 
@@ -333,11 +336,19 @@ describe('Aggregator', () => {
             const projections = Aggregator.aggregateSite(site, assumptions, settings);
             const summary = Aggregator.calculateSummary(projections);
 
-            expect(summary.peakPowerMw).toBe(2.125);
-            expect(summary.peakAdjustedPowerMw).toBeGreaterThan(2.125);
-            expect(summary.totalCapex).toBe(2500000);
-            expect(summary.totalUtilityCost).toBeGreaterThan(0);
+            expect(summary.peakPowerMw).toBe(0.125);
+            expect(summary.peakAdjustedPowerMw).toBe(0.125);
+            expect(summary.totalCapex).toBe(0);
+            // Two quarters at $0.10/kWh and two after the July increase to $0.11.
+            expect(summary.totalUtilityCost).toBeCloseTo(137970);
             expect(summary.maxGpuCount).toBe(80);
+        });
+
+        it('books a purchase before use and includes it in project and site totals', () => {
+            const line = createMockLineItem(createMockCatalogItem(), { startQuarter: '2024Q2' });
+            const points = Aggregator.aggregateSite(createMockSite({ lineItems: [line] }), [], settings);
+            expect(points[0].projectBreakdown?.['AI-Training'].capex).toBe(2500000);
+            expect(Aggregator.calculateSummary(points).totalCapex).toBe(2500000);
         });
 
         it('should handle empty projections', () => {

@@ -1,0 +1,3816 @@
+{
+  "source": {
+    "file": "Modeling-infrastructure-costs-V15.xlsx",
+    "sha256": "c528938f7d598d6d46f4a9964e46ed14b459c71c427730d6bd8002f655760966",
+    "version": 15,
+    "expectedSheet": "Model Summary",
+    "capexM": "Raw rows 76:79; labelled $M, numerically $K. Divide by 1000 for $M.",
+    "sitePB": "Cached Hdisk + Sdisk (92+93, 97+98, 102+103); total is cached row 86."
+  },
+  "quarters": [
+    "2024Q1",
+    "2024Q2",
+    "2024Q3",
+    "2024Q4",
+    "2025Q1",
+    "2025Q2",
+    "2025Q3",
+    "2025Q4",
+    "2026Q1",
+    "2026Q2",
+    "2026Q3",
+    "2026Q4",
+    "2027Q1",
+    "2027Q2",
+    "2027Q3",
+    "2027Q4",
+    "2028Q1",
+    "2028Q2",
+    "2028Q3",
+    "2028Q4"
+  ],
+  "baselineQuarters": [
+    "2024Q1",
+    "2024Q2",
+    "2024Q3",
+    "2024Q4",
+    "2025Q1",
+    "2025Q2",
+    "2025Q3",
+    "2025Q4",
+    "2026Q1",
+    "2026Q2",
+    "2026Q3",
+    "2026Q4",
+    "2027Q1",
+    "2027Q2",
+    "2027Q3",
+    "2027Q4",
+    "2028Q1",
+    "2028Q2",
+    "2028Q3",
+    "2028Q4",
+    "2029Q1",
+    "2029Q2",
+    "2029Q3",
+    "2029Q4",
+    "2030Q1"
+  ],
+  "assumptions": {
+    "inflationRate": 0.1,
+    "coolingOverhead": 0.2
+  },
+  "catalog": [
+    {
+      "sourceRow": 20,
+      "name": "A100-8",
+      "type": "GPU",
+      "vendor": "SMC",
+      "pricePerServer": 112000,
+      "powerKwPerServer": 10,
+      "capacityPerServer": 8,
+      "serversPerBlock": 10,
+      "capacityUnit": "GPU"
+    },
+    {
+      "sourceRow": 21,
+      "name": "H100-4",
+      "type": "GPU",
+      "vendor": "Lenovo",
+      "pricePerServer": 107000,
+      "powerKwPerServer": 6.25,
+      "capacityPerServer": 4,
+      "serversPerBlock": 16,
+      "capacityUnit": "GPU"
+    },
+    {
+      "sourceRow": 22,
+      "name": "H100-8",
+      "type": "GPU",
+      "vendor": "SMC",
+      "pricePerServer": 250000,
+      "powerKwPerServer": 12.5,
+      "capacityPerServer": 8,
+      "serversPerBlock": 8,
+      "capacityUnit": "GPU"
+    },
+    {
+      "sourceRow": 23,
+      "name": "H200-8",
+      "type": "GPU",
+      "vendor": "Dell",
+      "pricePerServer": 275000,
+      "powerKwPerServer": 10,
+      "capacityPerServer": 8,
+      "serversPerBlock": 10,
+      "capacityUnit": "GPU"
+    },
+    {
+      "sourceRow": 24,
+      "name": "L40-8",
+      "type": "GPU",
+      "vendor": "Lenovo",
+      "pricePerServer": 61300,
+      "powerKwPerServer": 5,
+      "capacityPerServer": 8,
+      "serversPerBlock": 20,
+      "capacityUnit": "GPU"
+    },
+    {
+      "sourceRow": 25,
+      "name": "NVL72",
+      "type": "GPU",
+      "vendor": "Nvidia",
+      "pricePerServer": 7000000,
+      "powerKwPerServer": 135,
+      "capacityPerServer": 72,
+      "serversPerBlock": 1,
+      "capacityUnit": "GPU"
+    },
+    {
+      "sourceRow": 26,
+      "name": "HPC1",
+      "type": "CPU",
+      "vendor": "Dell",
+      "pricePerServer": 10000,
+      "powerKwPerServer": 1,
+      "capacityPerServer": 128,
+      "serversPerBlock": 100,
+      "capacityUnit": "core"
+    },
+    {
+      "sourceRow": 27,
+      "name": "HPC2",
+      "type": "CPU",
+      "vendor": "Dell",
+      "pricePerServer": 15000,
+      "powerKwPerServer": 1.25,
+      "capacityPerServer": 256,
+      "serversPerBlock": 80,
+      "capacityUnit": "core"
+    },
+    {
+      "sourceRow": 28,
+      "name": "SSD",
+      "type": "Sdisk",
+      "vendor": "SMC",
+      "pricePerServer": 42000,
+      "powerKwPerServer": 0.8,
+      "capacityPerServer": 0.3,
+      "serversPerBlock": 125,
+      "capacityUnit": "PB"
+    },
+    {
+      "sourceRow": 29,
+      "name": "HDD",
+      "type": "Hdisk",
+      "vendor": "SMC",
+      "pricePerServer": 28571,
+      "powerKwPerServer": 0.7142857142857143,
+      "capacityPerServer": 0.53,
+      "serversPerBlock": 140,
+      "capacityUnit": "PB"
+    },
+    {
+      "sourceRow": 30,
+      "name": "V100-4",
+      "type": "GPU",
+      "vendor": "Dell",
+      "pricePerServer": 20000,
+      "powerKwPerServer": 5,
+      "capacityPerServer": 4,
+      "serversPerBlock": 20,
+      "capacityUnit": "GPU"
+    }
+  ],
+  "ratePlans": {
+    "Bayview": {
+      "initialPerKwh": 0.1,
+      "overrides": {},
+      "inflationQuarters": [
+        "2025Q3",
+        "2026Q3",
+        "2027Q3",
+        "2028Q3"
+      ],
+      "fixedFactors": {}
+    },
+    "MTW": {
+      "initialPerKwh": 0.0755,
+      "overrides": {
+        "2024Q3": 0.091,
+        "2024Q4": 0.091,
+        "2025Q1": 0.091,
+        "2025Q2": 0.091,
+        "2025Q3": 0.091,
+        "2025Q4": 0.091,
+        "2026Q1": 0.091,
+        "2026Q2": 0.091,
+        "2026Q3": 0.091,
+        "2026Q4": 0.091,
+        "2027Q1": 0.091,
+        "2027Q2": 0.091
+      },
+      "inflationQuarters": [],
+      "fixedFactors": {
+        "2027Q3": 1.1,
+        "2028Q3": 1.1
+      }
+    },
+    "Homewood": {
+      "initialPerKwh": 0.1,
+      "overrides": {
+        "2026Q3": 0.13165,
+        "2026Q4": 0.13165,
+        "2027Q3": 0.13377,
+        "2027Q4": 0.13377,
+        "2028Q1": 0.1388
+      },
+      "inflationQuarters": [
+        "2025Q1",
+        "2026Q1"
+      ],
+      "fixedFactors": {}
+    }
+  },
+  "sites": [
+    {
+      "name": "BayView",
+      "ratePlan": "Bayview",
+      "rateSchedule": {
+        "2024Q1": 0.1,
+        "2024Q2": 0.1,
+        "2024Q3": 0.1,
+        "2024Q4": 0.1,
+        "2025Q1": 0.1,
+        "2025Q2": 0.1,
+        "2025Q3": 0.11000000000000001,
+        "2025Q4": 0.11000000000000001,
+        "2026Q1": 0.11000000000000001,
+        "2026Q2": 0.11000000000000001,
+        "2026Q3": 0.12100000000000002,
+        "2026Q4": 0.12100000000000002,
+        "2027Q1": 0.12100000000000002,
+        "2027Q2": 0.12100000000000002,
+        "2027Q3": 0.13310000000000002,
+        "2027Q4": 0.13310000000000002,
+        "2028Q1": 0.13310000000000002,
+        "2028Q2": 0.13310000000000002,
+        "2028Q3": 0.14641000000000004,
+        "2028Q4": 0.14641000000000004
+      },
+      "profile": {
+        "2024Q1": {
+          "totalItCapacityMw": 1.2,
+          "legacyItLoadMw": 0.75,
+          "mechanicalLoadMw": 0.3,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 1.2,
+              "legacyItLoadMw": 0.75,
+              "mechanicalLoadMw": 0.3
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2024Q2": {
+          "totalItCapacityMw": 1.2,
+          "legacyItLoadMw": 0.75,
+          "mechanicalLoadMw": 0.3,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 1.2,
+              "legacyItLoadMw": 0.75,
+              "mechanicalLoadMw": 0.3
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2024Q3": {
+          "totalItCapacityMw": 1.2,
+          "legacyItLoadMw": 1.1,
+          "mechanicalLoadMw": 0.3,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 1.2,
+              "legacyItLoadMw": 1.1,
+              "mechanicalLoadMw": 0.3
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2024Q4": {
+          "totalItCapacityMw": 1.2,
+          "legacyItLoadMw": 1.1,
+          "mechanicalLoadMw": 0.3,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 1.2,
+              "legacyItLoadMw": 1.1,
+              "mechanicalLoadMw": 0.3
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2025Q1": {
+          "totalItCapacityMw": 1.2,
+          "legacyItLoadMw": 1.2,
+          "mechanicalLoadMw": 0.3,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 1.2,
+              "legacyItLoadMw": 1.2,
+              "mechanicalLoadMw": 0.3
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2025Q2": {
+          "totalItCapacityMw": 1.2,
+          "legacyItLoadMw": 1.2,
+          "mechanicalLoadMw": 0.3,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 1.2,
+              "legacyItLoadMw": 1.2,
+              "mechanicalLoadMw": 0.3
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2025Q3": {
+          "totalItCapacityMw": 1.2,
+          "legacyItLoadMw": 1.2,
+          "mechanicalLoadMw": 0.3,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 1.2,
+              "legacyItLoadMw": 1.2,
+              "mechanicalLoadMw": 0.3
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2025Q4": {
+          "totalItCapacityMw": 2,
+          "legacyItLoadMw": 1.2,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 1.2,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2026Q1": {
+          "totalItCapacityMw": 2,
+          "legacyItLoadMw": 1.2,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 1.2,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2026Q2": {
+          "totalItCapacityMw": 2,
+          "legacyItLoadMw": 1.2,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 1.2,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2026Q3": {
+          "totalItCapacityMw": 2,
+          "legacyItLoadMw": 1.2,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 1.2,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2026Q4": {
+          "totalItCapacityMw": 2,
+          "legacyItLoadMw": 1.2,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 1.2,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2027Q1": {
+          "totalItCapacityMw": 2,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": null
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2027Q2": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2027Q3": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2027Q4": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2028Q1": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.45,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.45,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2028Q2": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2028Q3": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2028Q4": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q1": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q2": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q3": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q4": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2030Q1": {
+          "totalItCapacityMw": 7,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 1.2000000000000002,
+          "components": {
+            "MARCC": {
+              "totalItCapacityMw": 2,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            },
+            "BayView+": {
+              "totalItCapacityMw": 5,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        }
+      },
+      "lineItems": [
+        {
+          "sourceRow": 51,
+          "catalogName": "HPC2",
+          "quantityServers": 150,
+          "projectTag": "COLO",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2027Q1",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 0,
+          "capacityWeight": 0
+        },
+        {
+          "sourceRow": 52,
+          "catalogName": "HPC1",
+          "quantityServers": 375,
+          "projectTag": "RockFish",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2027Q1",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 0,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 53,
+          "catalogName": "V100-4",
+          "quantityServers": 31,
+          "projectTag": "ARCH",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2027Q1",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 0,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 54,
+          "catalogName": "HDD",
+          "quantityServers": 30,
+          "projectTag": "ARCH",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2027Q1",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 55,
+          "catalogName": "SSD",
+          "quantityServers": 4,
+          "projectTag": "ARCH",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2027Q1",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 56,
+          "catalogName": "L40-8",
+          "quantityServers": 4,
+          "projectTag": "ARCH",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2027Q1",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 57,
+          "catalogName": "A100-8",
+          "quantityServers": 15,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 0,
+          "capacityWeight": 0
+        },
+        {
+          "sourceRow": 58,
+          "catalogName": "H100-4",
+          "quantityServers": 32,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q4",
+          "endQuarter": "2028Q2",
+          "activeQuarters": [
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 59,
+          "catalogName": "L40-8",
+          "quantityServers": 8,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q4",
+          "endQuarter": "2028Q2",
+          "activeQuarters": [
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 60,
+          "catalogName": "HPC1",
+          "quantityServers": 80,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q4",
+          "endQuarter": "2028Q2",
+          "activeQuarters": [
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 61,
+          "catalogName": "HDD",
+          "quantityServers": 6,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q4",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 62,
+          "catalogName": "SSD",
+          "quantityServers": 4.5,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q4",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 63,
+          "catalogName": "H200-8",
+          "quantityServers": 8,
+          "projectTag": "Schmidt",
+          "startQuarter": "2025Q4",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 2,
+          "capacityWeight": 2
+        },
+        {
+          "sourceRow": 64,
+          "catalogName": "HDD",
+          "quantityServers": 16,
+          "projectTag": "Schmidt",
+          "startQuarter": "2025Q4",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 65,
+          "catalogName": "SSD",
+          "quantityServers": 5,
+          "projectTag": "Schmidt",
+          "startQuarter": "2025Q4",
+          "endQuarter": "2028Q2",
+          "activeQuarters": [
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 66,
+          "catalogName": "H200-8",
+          "quantityServers": 4,
+          "projectTag": "Schmidt",
+          "startQuarter": "2025Q4",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 67,
+          "catalogName": "HPC1",
+          "quantityServers": 0,
+          "projectTag": null,
+          "startQuarter": "2026Q1",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 73,
+          "catalogName": "HPC1",
+          "quantityServers": 200,
+          "projectTag": "ARCH-2(*)",
+          "startQuarter": null,
+          "endQuarter": null,
+          "activeQuarters": [],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 0
+        },
+        {
+          "sourceRow": 74,
+          "catalogName": "H200-8",
+          "quantityServers": 10,
+          "projectTag": "Faculty(*)",
+          "startQuarter": null,
+          "endQuarter": null,
+          "activeQuarters": [],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 0
+        },
+        {
+          "sourceRow": 75,
+          "catalogName": "L40-8",
+          "quantityServers": 10,
+          "projectTag": "Faculty(*)",
+          "startQuarter": null,
+          "endQuarter": null,
+          "activeQuarters": [],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 0
+        },
+        {
+          "sourceRow": 76,
+          "catalogName": "H200-8",
+          "quantityServers": 8,
+          "projectTag": "ARCH-2(*)",
+          "startQuarter": null,
+          "endQuarter": null,
+          "activeQuarters": [],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 0
+        }
+      ],
+      "emptySlots": [
+        {
+          "sourceRow": 68,
+          "unitsCell": null,
+          "projectCell": null,
+          "activeQuarters": [
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2"
+          ]
+        },
+        {
+          "sourceRow": 69,
+          "unitsCell": null,
+          "projectCell": null,
+          "activeQuarters": [
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2"
+          ]
+        },
+        {
+          "sourceRow": 70,
+          "unitsCell": null,
+          "projectCell": null,
+          "activeQuarters": [
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2"
+          ]
+        },
+        {
+          "sourceRow": 71,
+          "unitsCell": " ",
+          "projectCell": null,
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ]
+        },
+        {
+          "sourceRow": 72,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        }
+      ]
+    },
+    {
+      "name": "Mt.Wash",
+      "ratePlan": "MTW",
+      "rateSchedule": {
+        "2024Q1": 0.0755,
+        "2024Q2": 0.0755,
+        "2024Q3": 0.091,
+        "2024Q4": 0.091,
+        "2025Q1": 0.091,
+        "2025Q2": 0.091,
+        "2025Q3": 0.091,
+        "2025Q4": 0.091,
+        "2026Q1": 0.091,
+        "2026Q2": 0.091,
+        "2026Q3": 0.091,
+        "2026Q4": 0.091,
+        "2027Q1": 0.091,
+        "2027Q2": 0.091,
+        "2027Q3": 0.10010000000000001,
+        "2027Q4": 0.10010000000000001,
+        "2028Q1": 0.10010000000000001,
+        "2028Q2": 0.10010000000000001,
+        "2028Q3": 0.11011000000000001,
+        "2028Q4": 0.11011000000000001
+      },
+      "profile": {
+        "2024Q1": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.68,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.68,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2024Q2": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.68,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.68,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2024Q3": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.68,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.68,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2024Q4": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.58,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.58,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2025Q1": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2025Q2": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2025Q3": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2025Q4": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2026Q1": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2026Q2": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2026Q3": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2026Q4": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.4,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.4
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2027Q1": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2027Q2": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2027Q3": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2027Q4": {
+          "totalItCapacityMw": 1.05,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 1.05,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2028Q1": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2028Q2": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2028Q3": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2028Q4": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [
+            51
+          ],
+          "adjustedMwOverride": null
+        },
+        "2029Q1": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q2": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q3": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q4": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2030Q1": {
+          "totalItCapacityMw": 2.85,
+          "legacyItLoadMw": 0.65,
+          "mechanicalLoadMw": 0.8,
+          "components": {
+            "Mt. Wash": {
+              "totalItCapacityMw": 2.85,
+              "legacyItLoadMw": 0.65,
+              "mechanicalLoadMw": 0.8
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        }
+      },
+      "lineItems": [
+        {
+          "sourceRow": 51,
+          "catalogName": "HPC1",
+          "quantityServers": 500,
+          "projectTag": "Enterprise",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2027Q1",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": "IT",
+          "capacityOverride": 0,
+          "capexWeight": 0,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 52,
+          "catalogName": "HPC1",
+          "quantityServers": 38,
+          "projectTag": "Discovery",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 0,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 53,
+          "catalogName": "HDD",
+          "quantityServers": 28,
+          "projectTag": "Research",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": 0.06,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 54,
+          "catalogName": "HPC1",
+          "quantityServers": 40,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q3",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 55,
+          "catalogName": "H100-4",
+          "quantityServers": 16,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q3",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 56,
+          "catalogName": "HDD",
+          "quantityServers": 16,
+          "projectTag": "DSAI P1",
+          "startQuarter": "2024Q3",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 57,
+          "catalogName": "HDD",
+          "quantityServers": 120,
+          "projectTag": "DSAI P2",
+          "startQuarter": "2025Q4",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        }
+      ],
+      "emptySlots": [
+        {
+          "sourceRow": 58,
+          "unitsCell": null,
+          "projectCell": " ",
+          "activeQuarters": [
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2"
+          ]
+        },
+        {
+          "sourceRow": 59,
+          "unitsCell": null,
+          "projectCell": " ",
+          "activeQuarters": [
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2"
+          ]
+        },
+        {
+          "sourceRow": 60,
+          "unitsCell": null,
+          "projectCell": " ",
+          "activeQuarters": [
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2"
+          ]
+        },
+        {
+          "sourceRow": 61,
+          "unitsCell": null,
+          "projectCell": " ",
+          "activeQuarters": [
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4"
+          ]
+        },
+        {
+          "sourceRow": 62,
+          "unitsCell": null,
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 63,
+          "unitsCell": null,
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 64,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 65,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 66,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 67,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 68,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 69,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 70,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 71,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 72,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 73,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 74,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        }
+      ]
+    },
+    {
+      "name": "Bloomberg",
+      "ratePlan": "MTW",
+      "rateSchedule": {
+        "2024Q1": 0.0755,
+        "2024Q2": 0.0755,
+        "2024Q3": 0.091,
+        "2024Q4": 0.091,
+        "2025Q1": 0.091,
+        "2025Q2": 0.091,
+        "2025Q3": 0.091,
+        "2025Q4": 0.091,
+        "2026Q1": 0.091,
+        "2026Q2": 0.091,
+        "2026Q3": 0.091,
+        "2026Q4": 0.091,
+        "2027Q1": 0.091,
+        "2027Q2": 0.091,
+        "2027Q3": 0.10010000000000001,
+        "2027Q4": 0.10010000000000001,
+        "2028Q1": 0.10010000000000001,
+        "2028Q2": 0.10010000000000001,
+        "2028Q3": 0.11011000000000001,
+        "2028Q4": 0.11011000000000001
+      },
+      "profile": {
+        "2024Q1": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.325,
+          "mechanicalLoadMw": 0.1,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.325,
+              "mechanicalLoadMw": 0.1
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2024Q2": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.325,
+          "mechanicalLoadMw": 0.1,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.325,
+              "mechanicalLoadMw": 0.1
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2024Q3": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.325,
+          "mechanicalLoadMw": 0.1,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.325,
+              "mechanicalLoadMw": 0.1
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2024Q4": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.325,
+          "mechanicalLoadMw": 0.1,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.325,
+              "mechanicalLoadMw": 0.1
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2025Q1": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.1,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.1
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2025Q2": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.1,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.1
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2025Q3": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2025Q4": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2026Q1": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2026Q2": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2026Q3": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2026Q4": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2027Q1": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2027Q2": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2027Q3": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2027Q4": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2028Q1": {
+          "totalItCapacityMw": 0.45,
+          "legacyItLoadMw": 0.35,
+          "mechanicalLoadMw": 0.15,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0.45,
+              "legacyItLoadMw": 0.35,
+              "mechanicalLoadMw": 0.15
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2028Q2": {
+          "totalItCapacityMw": 0,
+          "legacyItLoadMw": 0,
+          "mechanicalLoadMw": 0,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2028Q3": {
+          "totalItCapacityMw": 0,
+          "legacyItLoadMw": 0,
+          "mechanicalLoadMw": 0,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2028Q4": {
+          "totalItCapacityMw": 0,
+          "legacyItLoadMw": 0,
+          "mechanicalLoadMw": 0,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": 0
+        },
+        "2029Q1": {
+          "totalItCapacityMw": 0,
+          "legacyItLoadMw": 0,
+          "mechanicalLoadMw": 0,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q2": {
+          "totalItCapacityMw": 0,
+          "legacyItLoadMw": 0,
+          "mechanicalLoadMw": 0,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q3": {
+          "totalItCapacityMw": 0,
+          "legacyItLoadMw": 0,
+          "mechanicalLoadMw": 0,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2029Q4": {
+          "totalItCapacityMw": 0,
+          "legacyItLoadMw": 0,
+          "mechanicalLoadMw": 0,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        },
+        "2030Q1": {
+          "totalItCapacityMw": 0,
+          "legacyItLoadMw": 0,
+          "mechanicalLoadMw": 0,
+          "components": {
+            "IDIES": {
+              "totalItCapacityMw": 0,
+              "legacyItLoadMw": 0,
+              "mechanicalLoadMw": 0
+            }
+          },
+          "exemptLineRows": [],
+          "adjustedMwOverride": null
+        }
+      },
+      "lineItems": [
+        {
+          "sourceRow": 51,
+          "catalogName": "HPC1",
+          "quantityServers": 150,
+          "projectTag": "Existing",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 0,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 52,
+          "catalogName": "V100-4",
+          "quantityServers": 6,
+          "projectTag": "Existing",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 0,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 53,
+          "catalogName": "HDD",
+          "quantityServers": 140,
+          "projectTag": "Existing",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 54,
+          "catalogName": "SSD",
+          "quantityServers": 18,
+          "projectTag": "Existing",
+          "startQuarter": "2024Q1",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2024Q1",
+            "2024Q2",
+            "2024Q3",
+            "2024Q4",
+            "2025Q1",
+            "2025Q2",
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 55,
+          "catalogName": "H100-4",
+          "quantityServers": 4,
+          "projectTag": "Schmidt",
+          "startQuarter": "2025Q3",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 56,
+          "catalogName": "HPC2",
+          "quantityServers": 10,
+          "projectTag": "Schmidt",
+          "startQuarter": "2025Q3",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 57,
+          "catalogName": "HDD",
+          "quantityServers": 20,
+          "projectTag": "Schmidt",
+          "startQuarter": "2025Q3",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        },
+        {
+          "sourceRow": 58,
+          "catalogName": "SSD",
+          "quantityServers": 16,
+          "projectTag": "Schmidt",
+          "startQuarter": "2025Q3",
+          "endQuarter": "2028Q4",
+          "activeQuarters": [
+            "2025Q3",
+            "2025Q4",
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ],
+          "powerMwOverride": null,
+          "typeOverride": null,
+          "capacityOverride": null,
+          "capexWeight": 1,
+          "capacityWeight": 1
+        }
+      ],
+      "emptySlots": [
+        {
+          "sourceRow": 59,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": [
+            "2026Q1",
+            "2026Q2",
+            "2026Q3",
+            "2026Q4",
+            "2027Q1",
+            "2027Q2",
+            "2027Q3",
+            "2027Q4",
+            "2028Q1",
+            "2028Q2",
+            "2028Q3",
+            "2028Q4"
+          ]
+        },
+        {
+          "sourceRow": 60,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 61,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 62,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 63,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 64,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 65,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 66,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 67,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 68,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 69,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 70,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 71,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 72,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 73,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        },
+        {
+          "sourceRow": 74,
+          "unitsCell": " ",
+          "projectCell": " ",
+          "activeQuarters": []
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "BayView": {
+      "2024Q1": {
+        "powerMw": 0.9121285714285715,
+        "adjustedMw": 0.9121285714285715,
+        "utilityK": 239.7073885714286,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 156,
+          "core": 48000,
+          "PB": 17.1
+        }
+      },
+      "2024Q2": {
+        "powerMw": 0.9121285714285715,
+        "adjustedMw": 0.9121285714285715,
+        "utilityK": 239.7073885714286,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 156,
+          "core": 48000,
+          "PB": 17.1
+        }
+      },
+      "2024Q3": {
+        "powerMw": 0.9121285714285715,
+        "adjustedMw": 0.9121285714285715,
+        "utilityK": 239.7073885714286,
+        "capexM": 5074.826,
+        "capacity": {
+          "GPU": 156,
+          "core": 48000,
+          "PB": 17.1
+        }
+      },
+      "2024Q4": {
+        "powerMw": 1.240014285714286,
+        "adjustedMw": 1.240014285714286,
+        "utilityK": 325.8757542857144,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 348,
+          "core": 58240,
+          "PB": 21.630000000000003
+        }
+      },
+      "2025Q1": {
+        "powerMw": 1.240014285714286,
+        "adjustedMw": 1.240014285714286,
+        "utilityK": 325.8757542857144,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 348,
+          "core": 58240,
+          "PB": 21.630000000000003
+        }
+      },
+      "2025Q2": {
+        "powerMw": 1.240014285714286,
+        "adjustedMw": 1.240014285714286,
+        "utilityK": 325.8757542857144,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 348,
+          "core": 58240,
+          "PB": 21.630000000000003
+        }
+      },
+      "2025Q3": {
+        "powerMw": 1.240014285714286,
+        "adjustedMw": 1.240014285714286,
+        "utilityK": 358.46332971428586,
+        "capexM": 6167.136,
+        "capacity": {
+          "GPU": 348,
+          "core": 58240,
+          "PB": 21.630000000000003
+        }
+      },
+      "2025Q4": {
+        "powerMw": 1.3754428571428574,
+        "adjustedMw": 1.3754428571428574,
+        "utilityK": 397.61302114285735,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 508,
+          "core": 58240,
+          "PB": 31.610000000000003
+        }
+      },
+      "2026Q1": {
+        "powerMw": 1.3754428571428574,
+        "adjustedMw": 1.3754428571428574,
+        "utilityK": 397.61302114285735,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 508,
+          "core": 58240,
+          "PB": 31.610000000000003
+        }
+      },
+      "2026Q2": {
+        "powerMw": 1.3754428571428574,
+        "adjustedMw": 1.3754428571428574,
+        "utilityK": 397.61302114285735,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 508,
+          "core": 58240,
+          "PB": 31.610000000000003
+        }
+      },
+      "2026Q3": {
+        "powerMw": 1.3754428571428574,
+        "adjustedMw": 1.3754428571428574,
+        "utilityK": 437.3743232571431,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 508,
+          "core": 58240,
+          "PB": 31.610000000000003
+        }
+      },
+      "2026Q4": {
+        "powerMw": 1.3754428571428574,
+        "adjustedMw": 1.3754428571428574,
+        "utilityK": 437.3743232571431,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 508,
+          "core": 58240,
+          "PB": 31.610000000000003
+        }
+      },
+      "2027Q1": {
+        "powerMw": 1.3754428571428574,
+        "adjustedMw": 1.3754428571428574,
+        "utilityK": 437.3743232571431,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 508,
+          "core": 58240,
+          "PB": 31.610000000000003
+        }
+      },
+      "2027Q2": {
+        "powerMw": 0.6133142857142858,
+        "adjustedMw": 0.6133142857142858,
+        "utilityK": 195.02658308571438,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 352,
+          "core": 10240,
+          "PB": 14.51
+        }
+      },
+      "2027Q3": {
+        "powerMw": 0.6133142857142858,
+        "adjustedMw": 0.6133142857142858,
+        "utilityK": 214.5292413942858,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 352,
+          "core": 10240,
+          "PB": 14.51
+        }
+      },
+      "2027Q4": {
+        "powerMw": 0.6133142857142858,
+        "adjustedMw": 0.6133142857142858,
+        "utilityK": 214.5292413942858,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 352,
+          "core": 10240,
+          "PB": 14.51
+        }
+      },
+      "2028Q1": {
+        "powerMw": 0.6133142857142858,
+        "adjustedMw": 0.6133142857142858,
+        "utilityK": 214.5292413942858,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 352,
+          "core": 10240,
+          "PB": 14.51
+        }
+      },
+      "2028Q2": {
+        "powerMw": 0.6133142857142858,
+        "adjustedMw": 0.6133142857142858,
+        "utilityK": 214.5292413942858,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 352,
+          "core": 10240,
+          "PB": 14.51
+        }
+      },
+      "2028Q3": {
+        "powerMw": 0.28931428571428575,
+        "adjustedMw": 0.28931428571428575,
+        "utilityK": 111.31815001371433,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 160,
+          "core": 0,
+          "PB": 13.01
+        }
+      },
+      "2028Q4": {
+        "powerMw": 0.28931428571428575,
+        "adjustedMw": 0.28931428571428575,
+        "utilityK": 111.31815001371433,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 160,
+          "core": 0,
+          "PB": 13.01
+        }
+      }
+    },
+    "Mt.Wash": {
+      "2024Q1": {
+        "powerMw": 0.5980000000000001,
+        "adjustedMw": 0.09800000000000009,
+        "utilityK": 19.44457200000002,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 0,
+          "core": 4864,
+          "PB": 14.840000000000002
+        }
+      },
+      "2024Q2": {
+        "powerMw": 0.5980000000000001,
+        "adjustedMw": 0.09800000000000009,
+        "utilityK": 19.44457200000002,
+        "capexM": 2569.136,
+        "capacity": {
+          "GPU": 0,
+          "core": 4864,
+          "PB": 14.840000000000002
+        }
+      },
+      "2024Q3": {
+        "powerMw": 0.7494285714285716,
+        "adjustedMw": 0.24942857142857155,
+        "utilityK": 59.65034400000003,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 23.32
+        }
+      },
+      "2024Q4": {
+        "powerMw": 0.7494285714285716,
+        "adjustedMw": 0.24942857142857155,
+        "utilityK": 59.65034400000003,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 23.32
+        }
+      },
+      "2025Q1": {
+        "powerMw": 0.7494285714285716,
+        "adjustedMw": 0.24942857142857155,
+        "utilityK": 59.65034400000003,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 23.32
+        }
+      },
+      "2025Q2": {
+        "powerMw": 0.7494285714285716,
+        "adjustedMw": 0.24942857142857155,
+        "utilityK": 59.65034400000003,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 23.32
+        }
+      },
+      "2025Q3": {
+        "powerMw": 0.7494285714285716,
+        "adjustedMw": 0.24942857142857155,
+        "utilityK": 59.65034400000003,
+        "capexM": 3428.52,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 23.32
+        }
+      },
+      "2025Q4": {
+        "powerMw": 0.8351428571428573,
+        "adjustedMw": 0.3351428571428573,
+        "utilityK": 80.14874400000004,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2026Q1": {
+        "powerMw": 0.8351428571428573,
+        "adjustedMw": 0.3351428571428573,
+        "utilityK": 80.14874400000004,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2026Q2": {
+        "powerMw": 0.8351428571428573,
+        "adjustedMw": 0.3351428571428573,
+        "utilityK": 80.14874400000004,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2026Q3": {
+        "powerMw": 0.8351428571428573,
+        "adjustedMw": 0.3351428571428573,
+        "utilityK": 80.14874400000004,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2026Q4": {
+        "powerMw": 0.8351428571428573,
+        "adjustedMw": 0.3351428571428573,
+        "utilityK": 80.14874400000004,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2027Q1": {
+        "powerMw": 0.8351428571428573,
+        "adjustedMw": 0.3351428571428573,
+        "utilityK": 80.14874400000004,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2027Q2": {
+        "powerMw": 0.3351428571428572,
+        "adjustedMw": 0.3351428571428572,
+        "utilityK": 80.14874400000002,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2027Q3": {
+        "powerMw": 0.3351428571428572,
+        "adjustedMw": 0.3351428571428572,
+        "utilityK": 88.1636184,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2027Q4": {
+        "powerMw": 0.3351428571428572,
+        "adjustedMw": 0.3351428571428572,
+        "utilityK": 88.1636184,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2028Q1": {
+        "powerMw": 0.3351428571428572,
+        "adjustedMw": 0.3351428571428572,
+        "utilityK": 88.1636184,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2028Q2": {
+        "powerMw": 0.3351428571428572,
+        "adjustedMw": 0.3351428571428572,
+        "utilityK": 88.1636184,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2028Q3": {
+        "powerMw": 0.3351428571428572,
+        "adjustedMw": 0.3351428571428572,
+        "utilityK": 96.97998024000002,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      },
+      "2028Q4": {
+        "powerMw": 0.3351428571428572,
+        "adjustedMw": 0.3351428571428572,
+        "utilityK": 96.97998024000002,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 64,
+          "core": 9984,
+          "PB": 86.92
+        }
+      }
+    },
+    "Bloomberg": {
+      "2024Q1": {
+        "powerMw": 0.29440000000000005,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 24,
+          "core": 19200,
+          "PB": 79.60000000000001
+        }
+      },
+      "2024Q2": {
+        "powerMw": 0.29440000000000005,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 24,
+          "core": 19200,
+          "PB": 79.60000000000001
+        }
+      },
+      "2024Q3": {
+        "powerMw": 0.29440000000000005,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 24,
+          "core": 19200,
+          "PB": 79.60000000000001
+        }
+      },
+      "2024Q4": {
+        "powerMw": 0.29440000000000005,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 24,
+          "core": 19200,
+          "PB": 79.60000000000001
+        }
+      },
+      "2025Q1": {
+        "powerMw": 0.29440000000000005,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 24,
+          "core": 19200,
+          "PB": 79.60000000000001
+        }
+      },
+      "2025Q2": {
+        "powerMw": 0.29440000000000005,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 1821.42,
+        "capacity": {
+          "GPU": 24,
+          "core": 19200,
+          "PB": 79.60000000000001
+        }
+      },
+      "2025Q3": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2025Q4": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2026Q1": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2026Q2": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2026Q3": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2026Q4": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2027Q1": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2027Q2": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2027Q3": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2027Q4": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2028Q1": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2028Q2": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2028Q3": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      },
+      "2028Q4": {
+        "powerMw": 0.35898571428571435,
+        "adjustedMw": 0,
+        "utilityK": 0,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 40,
+          "core": 21760,
+          "PB": 95.0
+        }
+      }
+    },
+    "total": {
+      "2024Q1": {
+        "powerMw": 1.8045285714285715,
+        "adjustedMw": 1.0101285714285715,
+        "utilityK": 259.1519605714286,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 180,
+          "core": 72064,
+          "PB": 111.53999999999999
+        }
+      },
+      "2024Q2": {
+        "powerMw": 1.8045285714285715,
+        "adjustedMw": 1.0101285714285715,
+        "utilityK": 259.1519605714286,
+        "capexM": 2569.136,
+        "capacity": {
+          "GPU": 180,
+          "core": 72064,
+          "PB": 111.53999999999999
+        }
+      },
+      "2024Q3": {
+        "powerMw": 1.9559571428571432,
+        "adjustedMw": 1.1615571428571432,
+        "utilityK": 299.35773257142864,
+        "capexM": 5074.826,
+        "capacity": {
+          "GPU": 244,
+          "core": 77184,
+          "PB": 120.02
+        }
+      },
+      "2024Q4": {
+        "powerMw": 2.2838428571428575,
+        "adjustedMw": 1.4894428571428575,
+        "utilityK": 385.5260982857144,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 436,
+          "core": 87424,
+          "PB": 124.55000000000001
+        }
+      },
+      "2025Q1": {
+        "powerMw": 2.2838428571428575,
+        "adjustedMw": 1.4894428571428575,
+        "utilityK": 385.5260982857144,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 436,
+          "core": 87424,
+          "PB": 124.55000000000001
+        }
+      },
+      "2025Q2": {
+        "powerMw": 2.2838428571428575,
+        "adjustedMw": 1.4894428571428575,
+        "utilityK": 385.5260982857144,
+        "capexM": 1821.42,
+        "capacity": {
+          "GPU": 436,
+          "core": 87424,
+          "PB": 124.55000000000001
+        }
+      },
+      "2025Q3": {
+        "powerMw": 2.3484285714285718,
+        "adjustedMw": 1.4894428571428575,
+        "utilityK": 418.1136737142859,
+        "capexM": 9595.656,
+        "capacity": {
+          "GPU": 452,
+          "core": 89984,
+          "PB": 139.95
+        }
+      },
+      "2025Q4": {
+        "powerMw": 2.569571428571429,
+        "adjustedMw": 1.7105857142857146,
+        "utilityK": 477.76176514285737,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 612,
+          "core": 89984,
+          "PB": 213.53
+        }
+      },
+      "2026Q1": {
+        "powerMw": 2.569571428571429,
+        "adjustedMw": 1.7105857142857146,
+        "utilityK": 477.76176514285737,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 612,
+          "core": 89984,
+          "PB": 213.53
+        }
+      },
+      "2026Q2": {
+        "powerMw": 2.569571428571429,
+        "adjustedMw": 1.7105857142857146,
+        "utilityK": 477.76176514285737,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 612,
+          "core": 89984,
+          "PB": 213.53
+        }
+      },
+      "2026Q3": {
+        "powerMw": 2.569571428571429,
+        "adjustedMw": 1.7105857142857146,
+        "utilityK": 517.5230672571431,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 612,
+          "core": 89984,
+          "PB": 213.53
+        }
+      },
+      "2026Q4": {
+        "powerMw": 2.569571428571429,
+        "adjustedMw": 1.7105857142857146,
+        "utilityK": 517.5230672571431,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 612,
+          "core": 89984,
+          "PB": 213.53
+        }
+      },
+      "2027Q1": {
+        "powerMw": 2.569571428571429,
+        "adjustedMw": 1.7105857142857146,
+        "utilityK": 517.5230672571431,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 612,
+          "core": 89984,
+          "PB": 213.53
+        }
+      },
+      "2027Q2": {
+        "powerMw": 1.3074428571428574,
+        "adjustedMw": 0.948457142857143,
+        "utilityK": 275.1753270857144,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 456,
+          "core": 41984,
+          "PB": 196.43
+        }
+      },
+      "2027Q3": {
+        "powerMw": 1.3074428571428574,
+        "adjustedMw": 0.948457142857143,
+        "utilityK": 302.6928597942858,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 456,
+          "core": 41984,
+          "PB": 196.43
+        }
+      },
+      "2027Q4": {
+        "powerMw": 1.3074428571428574,
+        "adjustedMw": 0.948457142857143,
+        "utilityK": 302.6928597942858,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 456,
+          "core": 41984,
+          "PB": 196.43
+        }
+      },
+      "2028Q1": {
+        "powerMw": 1.3074428571428574,
+        "adjustedMw": 0.948457142857143,
+        "utilityK": 302.6928597942858,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 456,
+          "core": 41984,
+          "PB": 196.43
+        }
+      },
+      "2028Q2": {
+        "powerMw": 1.3074428571428574,
+        "adjustedMw": 0.948457142857143,
+        "utilityK": 302.6928597942858,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 456,
+          "core": 41984,
+          "PB": 196.43
+        }
+      },
+      "2028Q3": {
+        "powerMw": 0.9834428571428573,
+        "adjustedMw": 0.6244571428571429,
+        "utilityK": 208.29813025371436,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 264,
+          "core": 31744,
+          "PB": 194.93
+        }
+      },
+      "2028Q4": {
+        "powerMw": 0.9834428571428573,
+        "adjustedMw": 0.6244571428571429,
+        "utilityK": 208.29813025371436,
+        "capexM": 0,
+        "capacity": {
+          "GPU": 264,
+          "core": 31744,
+          "PB": 194.93
+        }
+      }
+    }
+  }
+}

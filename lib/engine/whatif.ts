@@ -1,18 +1,20 @@
-import { LineItem, CatalogItem, Site, Assumption } from "@prisma/client";
+import type { LineItem, CatalogItem, Assumption } from "@prisma/client";
 import { Aggregator, SiteWithLineItems, SiteProjection } from "./aggregator";
-import { Projector, ProjectorSettings } from "./projector";
+import { aggregateByQuarter } from "./comparison";
+import type { ProjectorSettings } from "./projector";
 import { CapacityAnalyzer } from "./capacity";
 
 export type WhatIfChange =
   | {
       type: "addLineItem";
-      lineItem: Omit<LineItem, "id" | "createdAt" | "updatedAt">;
+      lineItem: Pick<LineItem, 'siteId' | 'catalogItemId' | 'startQuarter' | 'quantity'> &
+        Partial<LineItem> & { activities?: { quarter: string }[] };
       catalogItem: CatalogItem;
     }
   | {
       type: "modifyLineItem";
       lineItemId: string;
-      changes: Partial<LineItem>;
+      changes: Partial<LineItem> & { activities?: { quarter: string }[] };
     }
   | {
       type: "removeLineItem";
@@ -26,7 +28,7 @@ export type WhatIfChange =
   | {
       type: "modifySite";
       siteId: string;
-      changes: Partial<Site>;
+      changes: Partial<SiteWithLineItems>;
     };
 
 export type WhatIfScenario = {
@@ -56,8 +58,8 @@ export class WhatIfEngine {
     settings: ProjectorSettings,
     changes: WhatIfChange[]
   ): WhatIfResult {
-    const modifiedSites: SiteWithLineItems[] = JSON.parse(JSON.stringify(baseSites));
-    let modifiedAssumptions: Assumption[] = JSON.parse(JSON.stringify(baseAssumptions));
+    const modifiedSites: SiteWithLineItems[] = structuredClone(baseSites);
+    let modifiedAssumptions: Assumption[] = structuredClone(baseAssumptions);
 
     for (const change of changes) {
       switch (change.type) {
@@ -82,9 +84,6 @@ export class WhatIfEngine {
     const projections: Record<string, SiteProjection[]> = {};
     const capacityAnalysis: Record<string, ReturnType<typeof CapacityAnalyzer.analyzeSiteCapacity>> = {};
 
-    let totalPeakPower = 0;
-    let totalCapex = 0;
-    let totalUtility = 0;
     const capacityViolations: string[] = [];
 
     for (const site of modifiedSites) {
@@ -94,13 +93,6 @@ export class WhatIfEngine {
       const capacity = CapacityAnalyzer.analyzeSiteCapacity(site, siteProjections);
       capacityAnalysis[site.id] = capacity;
 
-      const peak = siteProjections.length > 0
-        ? Math.max(...siteProjections.map((p) => p.totalItPowerMw))
-        : 0;
-      totalPeakPower += peak;
-      totalCapex += siteProjections.reduce((sum, p) => sum + p.capex, 0);
-      totalUtility += siteProjections.reduce((sum, p) => sum + p.utilityCost, 0);
-
       for (const constraint of capacity.constraints) {
         if (constraint.status === "critical") {
           capacityViolations.push(`${site.name}: ${constraint.name}`);
@@ -108,7 +100,9 @@ export class WhatIfEngine {
       }
     }
 
-    const baseProjections = this.calculateBaseTotals(baseSites, baseAssumptions, settings);
+    const baseProjections = this.totals(baseSites.flatMap(site =>
+      Aggregator.aggregateSite(site, baseAssumptions, settings)));
+    const modified = this.totals(Object.values(projections).flat());
 
     return {
       scenario: {
@@ -121,9 +115,9 @@ export class WhatIfEngine {
       projections,
       capacityAnalysis,
       impact: {
-        peakPowerDelta: totalPeakPower - baseProjections.peakPower,
-        totalCapexDelta: totalCapex - baseProjections.capex,
-        totalUtilityDelta: totalUtility - baseProjections.utility,
+        peakPowerDelta: modified.peakPower - baseProjections.peakPower,
+        totalCapexDelta: modified.capex - baseProjections.capex,
+        totalUtilityDelta: modified.utility - baseProjections.utility,
         capacityViolations,
       },
     };
@@ -134,7 +128,7 @@ export class WhatIfEngine {
     catalogItems: CatalogItem[]
   ): CatalogItem[] {
     const category = lineItem.catalogItem.category;
-    const capacityType = lineItem.catalogItem.capacityType;
+
 
     return catalogItems.filter((item) => {
       if (item.id === lineItem.catalogItemId) return false;
@@ -154,9 +148,14 @@ export class WhatIfEngine {
     const site = sites.find((s) => s.id === change.lineItem.siteId);
     if (site) {
       site.lineItems.push({
+        id: 'whatif-' + site.lineItems.length, createdAt: new Date(0), updatedAt: new Date(0),
+        sourceRow: null, projectTag: null, endQuarter: null, actualStartQuarter: null,
+        actualEndQuarter: null, actualQuantity: null, varianceNotes: null,
+        powerMwOverride: null, typeOverride: null, capacityOverride: null,
+        capexWeight: 1, capacityWeight: 1, utilityExempt: false,
         ...change.lineItem,
         catalogItem: change.catalogItem,
-      } as LineItem & { catalogItem: CatalogItem });
+      });
     }
   }
 
@@ -211,22 +210,12 @@ export class WhatIfEngine {
     }
   }
 
-  private static calculateBaseTotals(
-    sites: SiteWithLineItems[],
-    assumptions: Assumption[],
-    settings: ProjectorSettings
-  ): { peakPower: number; capex: number; utility: number } {
-    let peakPower = 0;
-    let capex = 0;
-    let utility = 0;
-
-    for (const site of sites) {
-      const projections = Aggregator.aggregateSite(site, assumptions, settings);
-      peakPower += Math.max(...projections.map((p) => p.totalItPowerMw));
-      capex += projections.reduce((sum, p) => sum + p.capex, 0);
-      utility += projections.reduce((sum, p) => sum + p.utilityCost, 0);
-    }
-
-    return { peakPower, capex, utility };
+  private static totals(points: SiteProjection[]) {
+    const totals = aggregateByQuarter(points);
+    return {
+      peakPower: Math.max(0, ...totals.map(p => p.totalItPowerMw)),
+      capex: totals.reduce((sum, p) => sum + p.capex, 0),
+      utility: totals.reduce((sum, p) => sum + p.utilityCost, 0),
+    };
   }
 }

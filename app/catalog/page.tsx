@@ -1,19 +1,8 @@
-import { prisma } from "@/lib/db";
+import { getCatalogItems } from "@/lib/services/data";
 import { CatalogList } from "@/components/catalog/CatalogList";
 
 export const dynamic = "force-dynamic";
 
 export default async function CatalogPage() {
-    const items = await prisma.catalogItem.findMany({
-        orderBy: [
-            { category: 'asc' },
-            { name: 'asc' }
-        ]
-    });
-
-    return (
-        <div className="space-y-6">
-            <CatalogList initialItems={items} />
-        </div>
-    );
+  return <CatalogList initialItems={await getCatalogItems()} />;
 }

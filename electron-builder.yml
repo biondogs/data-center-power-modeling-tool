@@ -1,0 +1,45 @@
+appId: com.biondogs.dcpm
+productName: DC Power Modeler
+directories:
+  output: release
+  buildResources: build
+
+# Only the Electron shell goes into app.asar. The Next.js server (with its own traced
+# node_modules and native Prisma engines) ships unpacked in resources/server via afterPack.
+files:
+  - electron/**/*
+  - package.json
+  - "!node_modules{,/**/*}"
+npmRebuild: false
+nodeGypRebuild: false
+afterPack: scripts/packaging/after-pack.mjs
+
+mac:
+  category: public.app-category.business
+  hardenedRuntime: false
+  identity: null
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+win:
+  icon: build/icon.png
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  artifactName: ${productName} Setup ${version}.${ext}
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}

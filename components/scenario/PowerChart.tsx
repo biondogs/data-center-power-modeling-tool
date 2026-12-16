@@ -1,56 +1,103 @@
 "use client";
+import { CartesianGrid, LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { SiteProjection } from "@/lib/engine/aggregator";
+import { powerSummary } from "./model";
+import { formatK, formatMw, formatNumber } from "./format";
 
-import { SiteProjection } from "@/lib/engine/aggregator";
-import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+const power = [
+  ["totalItPowerMw", "Raw IT"],
+  ["adjustedPowerMw", "Adjusted"],
+  ["totalItCapacityMw", "IT limit"],
+];
+const spend = [
+  ["utility", "Utility"],
+  ["capital", "Capex"],
+];
+const colors = [
+  "var(--foreground)",
+  "var(--chart-2)",
+  "color-mix(in srgb, var(--chart-1) 75%, var(--foreground))",
+];
 
-interface PowerChartProps {
-    data: SiteProjection[];
-    siteName: string;
-}
-
-export function PowerChart({ data, siteName }: PowerChartProps) {
-    return (
-        <Card className="col-span-1">
-            <CardHeader>
-                <CardTitle>Power & Cost Projection: {siteName}</CardTitle>
-                <CardDescription>
-                    Quarterly IT Power (MW) and Utility Spend ($)
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="h-[350px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                            <defs>
-                                <linearGradient id="colorMw" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#8884d8" stopOpacity={0.8} />
-                                    <stop offset="95%" stopColor="#8884d8" stopOpacity={0} />
-                                </linearGradient>
-                                <linearGradient id="colorCost" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#82ca9d" stopOpacity={0.8} />
-                                    <stop offset="95%" stopColor="#82ca9d" stopOpacity={0} />
-                                </linearGradient>
-                            </defs>
-                            <XAxis dataKey="quarter" />
-                            <YAxis yAxisId="left" orientation="left" stroke="#8884d8" label={{ value: 'MW', position: 'insideLeft', angle: -90, offset: 10 }} />
-                            <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" label={{ value: 'Cost ($)', position: 'insideRight', angle: -90, offset: 10 }} />
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <Tooltip
-                                formatter={(value: any, name: any) => {
-                                    const val = Number(value) || 0;
-                                    if (name === 'utilityCost') return [`$${Math.round(val).toLocaleString()}`, 'Utility Cost'];
-                                    return [`${val.toFixed(2)} MW`, name === 'adjustedPowerMw' ? 'Adj Power' : 'IT Power'];
-                                }}
-                            />
-                            <Legend />
-                            <Area type="step" yAxisId="left" dataKey="totalItPowerMw" stroke="#8884d8" fillOpacity={1} fill="url(#colorMw)" name="IT Power" />
-                            <Area type="step" yAxisId="left" dataKey="adjustedPowerMw" stroke="#6b66b8" strokeDasharray="5 5" fillOpacity={0} name="Adj Power" />
-                            <Area type="monotone" yAxisId="right" dataKey="utilityCost" stroke="#82ca9d" fillOpacity={1} fill="url(#colorCost)" name="Utility Cost" />
-                        </AreaChart>
-                    </ResponsiveContainer>
-                </div>
-            </CardContent>
-        </Card>
-    );
+export function PowerChart({ data, siteName }: { data: SiteProjection[]; siteName: string }) {
+  const { peak, totalUtility, totalCapex } = powerSummary(data);
+  if (!peak) return <p>No quarters available for {siteName}.</p>;
+  const points = data.map((p) => ({ ...p, utility: p.utilityCost / 1000, capital: p.capex / 1000 }));
+  const width = Math.max(320, data.length * 44 + 110);
+  return (
+    <section className="min-w-0 space-y-5">
+      <h2 className="text-lg font-semibold">{siteName} analysis</h2>
+      {[power, spend].map((series) => {
+        const unit = series === power ? "MW" : "$K";
+        return (
+          <figure key={unit} className="space-y-2">
+            <figcaption className="flex flex-wrap justify-between gap-2">
+              <strong>
+                {series === power
+                  ? `Peak IT: ${formatMw(peak.totalItPowerMw)} in ${peak.quarter}`
+                  : `Total utility: ${formatK(totalUtility)} · Capex: ${formatK(totalCapex)}`}
+              </strong>
+              <span className="flex flex-wrap gap-3">
+                {series.map(([key, label], i) => (
+                  <span key={key} className="flex items-center gap-1">
+                    <svg width="20" height="8" aria-hidden>
+                      <path
+                        d="M0 4h20"
+                        stroke={colors[i]}
+                        strokeWidth="3"
+                        strokeDasharray={["", "6 3", "2 2"][i]}
+                      />
+                    </svg>
+                    {label}
+                  </span>
+                ))}{" "}
+                ({unit})
+              </span>
+            </figcaption>
+            <div
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label={`Quarterly ${unit} chart`}
+            >
+              <div style={{ minWidth: width, height: 252 }}>
+                <ResponsiveContainer width="100%" height={252} initialDimension={{ width, height: 252 }}>
+                  <LineChart data={points} margin={{ top: 10, right: 32, left: 8, bottom: 6 }}>
+                    <CartesianGrid vertical={false} stroke="var(--border)" />
+                    <XAxis
+                      dataKey="quarter"
+                      interval={0}
+                      angle={-45}
+                      textAnchor="end"
+                      height={66}
+                      tick={{ fontSize: 12, fill: "var(--foreground)" }}
+                      padding={{ left: 18, right: 6 }}
+                    />
+                    <YAxis width={72} tick={{ fontSize: 12, fill: "var(--foreground)" }} />
+                    <Tooltip
+                      itemStyle={{ color: "var(--foreground)" }}
+                      contentStyle={{ background: "var(--background)" }}
+                      formatter={(v) => `${formatNumber(Number(v), unit === "MW" ? 3 : 1)} ${unit}`}
+                    />
+                    {series.map(([key, label], i) => (
+                      <Line
+                        key={key}
+                        dataKey={key}
+                        name={label}
+                        stroke={colors[i]}
+                        strokeWidth={2.5}
+                        strokeDasharray={["", "6 3", "2 2"][i]}
+                        dot={data.length === 1}
+                        isAnimationActive={false}
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </figure>
+        );
+      })}
+    </section>
+  );
 }

@@ -1,336 +1,149 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { PrismaClient } from '@prisma/client'
+import { TimeUtils } from '../lib/engine/time'
 
-const prisma = new PrismaClient()
+type Fixture = typeof import('../lib/engine/__fixtures__/workbook-v15.json')
 
-async function main() {
-    console.log('🌱 Seeding database...')
+export const BASELINE_NAME = 'V15 Baseline'
+export const PLANNED_NAME = 'V15 + Planned (ARCH-2, Faculty)'
+const PLANNED_START = '2027Q1'
 
-    // Idempotent: Delete existing data to allow re-seeding
-    console.log('  Clearing existing data...')
-    await prisma.lineItem.deleteMany()
-    await prisma.catalogItem.deleteMany()
-    await prisma.site.deleteMany()
-    await prisma.scenario.deleteMany()
-    await prisma.assumption.deleteMany()
-
-    // --- 1. Create Catalog Items (based on Excel "Power Blocks" sheet) ---
-    console.log('  Creating catalog items...')
-    const catalogItems = await Promise.all([
-        prisma.catalogItem.create({ data: {
-            name: 'A100-8',
-            category: 'GPU',
-            vendor: 'SMC',
-            model: 'A100',
-            powerKw: 10,
-            cost: 112000,
-            capacityType: 'GPU',
-            capacityVal: 8,
-            rackSpaceU: 4,
-            liquidCoolingCapacityKw: 0,
-            airCoolingCapacityKw: 10,
-        }}),
-        prisma.catalogItem.create({ data: {
-            name: 'H100-8',
-            category: 'GPU',
-            vendor: 'SMC',
-            model: 'H100',
-            powerKw: 12.5,
-            cost: 250000,
-            capacityType: 'GPU',
-            capacityVal: 8,
-            rackSpaceU: 4,
-            liquidCoolingCapacityKw: 0,
-            airCoolingCapacityKw: 12.5,
-        }}),
-        prisma.catalogItem.create({ data: {
-            name: 'CPU-Scale-Out',
-            category: 'CPU',
-            vendor: 'HPE',
-            model: 'ProLiant DL380',
-            powerKw: 1.5,
-            cost: 25000,
-            capacityType: 'CPU',
-            capacityVal: 1,
-            rackSpaceU: 2,
-            liquidCoolingCapacityKw: 0,
-            airCoolingCapacityKw: 1.5,
-        }}),
-        prisma.catalogItem.create({ data: {
-            name: 'GPU-Training-Node',
-            category: 'GPU',
-            vendor: 'Dell',
-            model: 'PowerEdge XE9680',
-            powerKw: 100,
-            cost: 375000,
-            capacityType: 'GPU',
-            capacityVal: 8,
-            rackSpaceU: 16,
-            liquidCoolingCapacityKw: 80,
-            airCoolingCapacityKw: 20,
-        }}),
-        prisma.catalogItem.create({ data: {
-            name: 'GPU-Inference',
-            category: 'GPU',
-            vendor: 'Dell',
-            model: 'PowerEdge XE7640',
-            powerKw: 50,
-            cost: 180000,
-            capacityType: 'GPU',
-            capacityVal: 4,
-            rackSpaceU: 8,
-            liquidCoolingCapacityKw: 0,
-            airCoolingCapacityKw: 50,
-        }}),
-        prisma.catalogItem.create({ data: {
-            name: 'HPC-Compute',
-            category: 'CPU',
-            vendor: 'Dell',
-            model: 'PowerEdge XE7640',
-            powerKw: 4.5,
-            cost: 50000,
-            capacityType: 'CPU',
-            capacityVal: 1,
-            rackSpaceU: 4,
-            liquidCoolingCapacityKw: 0,
-            airCoolingCapacityKw: 4.5,
-        }}),
-        prisma.catalogItem.create({ data: {
-            name: 'All-Flash-Storage',
-            category: 'Storage',
-            vendor: 'Pure',
-            model: 'FlashBlade//S',
-            powerKw: 5,
-            cost: 150000,
-            capacityType: 'Storage',
-            capacityVal: 20,
-            rackSpaceU: 4,
-            liquidCoolingCapacityKw: 0,
-            airCoolingCapacityKw: 5,
-        }}),
-        prisma.catalogItem.create({ data: {
-            name: 'Object-Storage',
-            category: 'Storage',
-            vendor: 'Scality',
-            model: 'Ring',
-            powerKw: 2.5,
-            cost: 75000,
-            capacityType: 'Storage',
-            capacityVal: 20,
-            rackSpaceU: 2,
-            liquidCoolingCapacityKw: 0,
-            airCoolingCapacityKw: 2.5,
-        }}),
-    ])
-
-    console.log(`    Created ${catalogItems.length} catalog items.`)
-
-    // Validate catalog items
-    if (catalogItems.length !== 8) {
-        throw new Error(`Expected 8 catalog items, created ${catalogItems.length}`)
-    }
-    catalogItems.forEach((item, i) => {
-        if (!item.name) {
-            throw new Error(`Catalog item ${i} missing name`)
-        }
-        if (item.powerKw <= 0) {
-            throw new Error(`Catalog item "${item.name}" has invalid powerKw: ${item.powerKw}`)
-        }
-        if (item.cost < 0) {
-            throw new Error(`Catalog item "${item.name}" has negative cost`)
-        }
-    })
-
-    // --- 2. Create Scenarios ---
-    console.log('  Creating scenarios...')
-    const scenario = await prisma.scenario.create({
-        data: {
-            name: 'Scenario 1: Caxa',
-            description: 'Based on Modeling-infrastructure-costs-V15.xlsx',
-            horizonStart: '2024Q1',
-            horizonEnd: '2032Q4',
-        },
-    })
-    console.log(`    Created scenario: ${scenario.name}`)
-
-    // --- 3. Create Assumptions ---
-    console.log('  Creating assumptions...')
-    const assumptions = await Promise.all([
-        prisma.assumption.create({ data: {
-            scenarioId: scenario.id,
-            key: 'cooling_overhead',
-            value: 0.35,
-        }}),
-        prisma.assumption.create({ data: {
-            scenarioId: scenario.id,
-            key: 'inflation_rate',
-            value: 0.02,
-        }}),
-    ])
-    console.log(`    Created ${assumptions.length} assumptions.`)
-
-    // --- 4. Create Sites ---
-    console.log('  Creating sites...')
-    const siteA = await prisma.site.create({
-        data: {
-            scenarioId: scenario.id,
-            name: 'Site A: Virginia',
-            totalItCapacityMw: 24.0,
-            electricalCapacityMw: 30.0,
-            liquidCoolingCapacityKw: 12000,
-            airCoolingCapacityKw: 18000,
-            electricityRatePerKwh: 0.12,
-            inflationRate: 0.02,
-            totalRackSpaceU: 1000,
-            usedRackSpaceU: 0,
-            baselineItPowerMw: 0.0,
-            baselineMechanicalMw: 0.0,
-            baselineLiquidCoolingKw: 0,
-            baselineAirCoolingKw: 0,
-            baselineElectricalKw: 0,
-        },
-    })
-
-    const siteB = await prisma.site.create({
-        data: {
-            scenarioId: scenario.id,
-            name: 'Site B: Oregon',
-            totalItCapacityMw: 24.0,
-            electricalCapacityMw: 30.0,
-            liquidCoolingCapacityKw: 12000,
-            airCoolingCapacityKw: 18000,
-            electricityRatePerKwh: 0.10,
-            inflationRate: 0.02,
-            totalRackSpaceU: 1000,
-            usedRackSpaceU: 0,
-            baselineItPowerMw: 0.0,
-            baselineMechanicalMw: 0.0,
-            baselineLiquidCoolingKw: 0,
-            baselineAirCoolingKw: 0,
-            baselineElectricalKw: 0,
-        },
-    })
-
-    const siteC = await prisma.site.create({
-        data: {
-            scenarioId: scenario.id,
-            name: 'Site C: Nevada',
-            totalItCapacityMw: 18.0,
-            electricalCapacityMw: 22.0,
-            liquidCoolingCapacityKw: 8000,
-            airCoolingCapacityKw: 12000,
-            electricityRatePerKwh: 0.08,
-            inflationRate: 0.02,
-            totalRackSpaceU: 750,
-            usedRackSpaceU: 0,
-            baselineItPowerMw: 0.0,
-            baselineMechanicalMw: 0.0,
-            baselineLiquidCoolingKw: 0,
-            baselineAirCoolingKw: 0,
-            baselineElectricalKw: 0,
-        },
-    })
-    console.log('    Created 3 sites: Virginia, Oregon, Nevada')
-
-    // --- 5. Create Line Items (from Excel deployment schedule) ---
-    console.log('  Creating line items...')
-    const lineItems = await Promise.all([
-        // Site A - GPU Scale-Up
-        prisma.lineItem.create({ data: {
-            siteId: siteA.id,
-            catalogItemId: catalogItems[0].id, // A100-8
-            quantity: 40,
-            startQuarter: '2024Q2',
-            projectTag: 'GPU-Scale-Up',
-        }}),
-        prisma.lineItem.create({ data: {
-            siteId: siteA.id,
-            catalogItemId: catalogItems[1].id, // H100-8
-            quantity: 40,
-            startQuarter: '2024Q4',
-            projectTag: 'GPU-Scale-Up',
-        }}),
-        // Site A - CPU Scale-Out
-        prisma.lineItem.create({ data: {
-            siteId: siteA.id,
-            catalogItemId: catalogItems[2].id, // CPU-Scale-Out
-            quantity: 30,
-            startQuarter: '2024Q1',
-            projectTag: 'CPU-Scale-Out',
-        }}),
-        // Site A - HPC Scale-Up
-        prisma.lineItem.create({ data: {
-            siteId: siteA.id,
-            catalogItemId: catalogItems[5].id, // HPC-Compute
-            quantity: 16,
-            startQuarter: '2024Q3',
-            projectTag: 'HPC-Scale-Up',
-        }}),
-        // Site A - Storage
-        prisma.lineItem.create({ data: {
-            siteId: siteA.id,
-            catalogItemId: catalogItems[6].id, // All-Flash-Storage
-            quantity: 8,
-            startQuarter: '2024Q2',
-            projectTag: 'Storage-Scale',
-        }}),
-        // Site B - GPU Scale-Up
-        prisma.lineItem.create({ data: {
-            siteId: siteB.id,
-            catalogItemId: catalogItems[1].id, // H100-8
-            quantity: 20,
-            startQuarter: '2025Q1',
-            projectTag: 'GPU-Scale-Up',
-        }}),
-        // Site B - Training Nodes
-        prisma.lineItem.create({ data: {
-            siteId: siteB.id,
-            catalogItemId: catalogItems[3].id, // GPU-Training-Node
-            quantity: 2,
-            startQuarter: '2026Q1',
-            projectTag: 'Training-Cluster',
-        }}),
-        // Site B - Inference
-        prisma.lineItem.create({ data: {
-            siteId: siteB.id,
-            catalogItemId: catalogItems[4].id, // GPU-Inference
-            quantity: 50,
-            startQuarter: '2025Q1',
-            projectTag: 'Inference-Fleet',
-        }}),
-        // Site C - GPU Scale-Up
-        prisma.lineItem.create({ data: {
-            siteId: siteC.id,
-            catalogItemId: catalogItems[1].id, // H100-8
-            quantity: 20,
-            startQuarter: '2025Q1',
-            projectTag: 'GPU-Scale-Up',
-        }}),
-        // Site C - CPU
-        prisma.lineItem.create({ data: {
-            siteId: siteC.id,
-            catalogItemId: catalogItems[2].id, // CPU-Scale-Out
-            quantity: 100,
-            startQuarter: '2024Q1',
-            projectTag: 'CPU-Scale-Out',
-        }}),
-    ])
-    console.log(`    Created ${lineItems.length} line items.`)
-
-    // --- Summary ---
-    console.log('\n✅ Seed complete!')
-    console.log(`   Catalog items:  ${catalogItems.length}`)
-    console.log(`   Scenarios:      1`)
-    console.log(`   Sites:          3`)
-    console.log(`   Line items:     ${lineItems.length}`)
-    console.log(`   Assumptions:    ${assumptions.length}`)
+// The desktop bundle (dist-electron/seed.cjs) ships the fixture next to itself.
+function loadFixture(): Fixture {
+    const candidates = [
+        path.join(__dirname, 'workbook-v15.json'),
+        path.join(__dirname, '../lib/engine/__fixtures__/workbook-v15.json'),
+        path.join(process.cwd(), 'lib/engine/__fixtures__/workbook-v15.json'),
+    ]
+    const file = candidates.find(fs.existsSync)
+    if (!file) throw new Error('workbook-v15.json not found in: ' + candidates.join(', '))
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
 }
 
-main()
-    .catch((e) => {
-        console.error('\n❌ Seed failed:', e.message)
-        console.error(e.stack)
+export function buildV15(fixture: Fixture, planned: boolean) {
+    const { quarters, assumptions, catalog, sites } = fixture
+    const lastQuarter = quarters[quarters.length - 1]
+    return {
+        catalog: catalog.map(item => ({
+            name: item.name,
+            category: item.type,
+            vendor: item.vendor,
+            powerKw: item.powerKwPerServer,
+            cost: item.pricePerServer,
+            serversPerBlock: item.serversPerBlock,
+            capacityType: item.capacityUnit,
+            capacityVal: item.capacityPerServer,
+        })),
+        scenario: {
+            name: planned ? PLANNED_NAME : BASELINE_NAME,
+            description: planned
+                ? `Workbook V15 plus its unscheduled planning rows (marked "(*)") active from ${PLANNED_START}.`
+                : 'Reference workbook V15 (Modeling-infrastructure-costs-V15.xlsx) as imported.',
+            isBase: !planned,
+            sourceVersion: fixture.source.version,
+            sourceSha256: fixture.source.sha256,
+            horizonStart: quarters[0],
+            horizonEnd: lastQuarter,
+        },
+        assumptions: [
+            { key: 'cooling_overhead', value: assumptions.coolingOverhead },
+            { key: 'inflation_rate', value: assumptions.inflationRate },
+        ],
+        sites: sites.map(site => {
+            const profileRows = Object.entries(site.profile)
+            const [, first] = profileRows[0]
+            const exempt = new Set(profileRows.flatMap(([, row]) => row.exemptLineRows))
+            return {
+                site: {
+                    name: site.name,
+                    totalItCapacityMw: first.totalItCapacityMw,
+                    baselineItPowerMw: first.legacyItLoadMw,
+                    baselineMechanicalMw: first.mechanicalLoadMw ?? 0,
+                    electricityRatePerKwh: Object.values(site.rateSchedule)[0],
+                    inflationRate: assumptions.inflationRate,
+                },
+                profiles: profileRows.map(([quarter, row]) => ({
+                    quarter,
+                    totalItCapacityMw: row.totalItCapacityMw,
+                    legacyItLoadMw: row.legacyItLoadMw,
+                    mechanicalLoadMw: row.mechanicalLoadMw,
+                    adjustedMwOverride: row.adjustedMwOverride,
+                })),
+                rates: Object.entries(site.rateSchedule).map(([quarter, ratePerKwh]) => ({ quarter, ratePerKwh })),
+                lineItems: site.lineItems.map(line => {
+                    const activates = planned && line.activeQuarters.length === 0
+                    return {
+                        catalogName: line.catalogName,
+                        projectTag: line.projectTag,
+                        sourceRow: line.sourceRow,
+                        startQuarter: activates ? PLANNED_START : line.startQuarter,
+                        endQuarter: activates ? lastQuarter : line.endQuarter,
+                        quantity: line.quantityServers,
+                        powerMwOverride: line.powerMwOverride,
+                        typeOverride: line.typeOverride,
+                        capacityOverride: line.capacityOverride,
+                        capexWeight: line.capexWeight,
+                        capacityWeight: line.capacityWeight,
+                        utilityExempt: exempt.has(line.sourceRow),
+                        activities: (activates
+                            ? TimeUtils.generateRange(PLANNED_START, lastQuarter)
+                            : line.activeQuarters
+                        ).map(quarter => ({ quarter })),
+                    }
+                }),
+            }
+        }),
+    }
+}
+
+async function main() {
+    const prisma = new PrismaClient()
+    try {
+        const fixture = loadFixture()
+        console.log('Seeding workbook V15...')
+        const baseline = buildV15(fixture, false)
+        const catalogIds = new Map<string, string>()
+        for (const item of baseline.catalog) {
+            const row = await prisma.catalogItem.upsert({ where: { name: item.name }, update: item, create: item })
+            catalogIds.set(item.name, row.id)
+        }
+
+        for (const planned of [false, true]) {
+            const data = buildV15(fixture, planned)
+            await prisma.scenario.deleteMany({ where: { name: data.scenario.name } })
+            await prisma.scenario.create({
+                data: {
+                    ...data.scenario,
+                    assumptions: { create: data.assumptions },
+                    sites: {
+                        create: data.sites.map(({ site, profiles, rates, lineItems }) => ({
+                            ...site,
+                            profiles: { create: profiles },
+                            rates: { create: rates },
+                            lineItems: {
+                                create: lineItems.map(({ catalogName, activities, ...line }) => ({
+                                    ...line,
+                                    catalogItem: { connect: { id: catalogIds.get(catalogName)! } },
+                                    activities: { create: activities },
+                                })),
+                            },
+                        })),
+                    },
+                },
+            })
+            console.log('  scenario: ' + data.scenario.name)
+        }
+        console.log('Seed complete.')
+    } finally {
+        await prisma.$disconnect()
+    }
+}
+
+// Run only as the entry point (tsx prisma/seed.ts or the bundled seed.cjs), not when imported by tests.
+if (/seed\.(ts|cjs)$/.test(process.argv[1] ?? '')) {
+    main().catch(error => {
+        console.error(error)
         process.exit(1)
     })
-    .finally(async () => {
-        await prisma.$disconnect()
-    })
+}

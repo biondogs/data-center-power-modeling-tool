@@ -1,5 +1,5 @@
-import { Site } from "@prisma/client";
-import { SiteProjection } from "./aggregator";
+import type { Site } from "@prisma/client";
+import type { SiteProjection } from "./aggregator";
 
 export type CapacityConstraint = {
     type: 'power' | 'cooling' | 'rack' | 'electrical';
@@ -21,189 +21,89 @@ export type SiteCapacityStatus = {
     peakUtilization: number;
 };
 
+type Demand = Pick<CapacityConstraint, 'type' | 'name' | 'used' | 'limit'>;
+
+/** All power/cooling comparisons use MW. A zero IT profile is a real shutdown. */
+function demand(site: Site, point?: SiteProjection): Demand[] {
+    const mechanical = point?.mechanicalLoadMw ?? site.baselineMechanicalMw;
+    const rows: Demand[] = [{
+        type: 'power', name: 'IT Power Capacity', limit: point?.totalItCapacityMw ?? site.totalItCapacityMw,
+        used: point?.totalItPowerMw ?? 0,
+    }];
+    if (site.electricalCapacityMw > 0) rows.push({
+        type: 'electrical', name: 'Electrical Infrastructure', limit: site.electricalCapacityMw,
+        used: (point?.electricalMw ?? 0) + mechanical + site.baselineElectricalKw / 1000,
+    });
+    if (site.totalRackSpaceU > 0) rows.push({
+        type: 'rack', name: 'Rack Space', limit: site.totalRackSpaceU,
+        used: site.usedRackSpaceU + (point?.rackSpaceU ?? 0),
+    });
+    const liquid = site.baselineLiquidCoolingKw + (point?.liquidCoolingKw ?? 0);
+    const air = site.baselineAirCoolingKw + (point?.airCoolingKw ?? 0);
+    if (site.liquidCoolingCapacityKw + site.airCoolingCapacityKw > 0) {
+        rows.push({ type: 'cooling', name: 'Liquid Cooling',
+            limit: site.liquidCoolingCapacityKw / 1000, used: liquid / 1000 });
+        rows.push({ type: 'cooling', name: 'Air Cooling',
+            limit: site.airCoolingCapacityKw / 1000, used: air / 1000 });
+    }
+    return rows;
+}
+
 export class CapacityAnalyzer {
-    /**
-     * Analyzes capacity constraints for a site across all quarters
-     * Returns status for each constraint type with violations highlighted
-     */
-    static analyzeSiteCapacity(
-        site: Site,
-        projections: SiteProjection[],
-        warningThreshold: number = 0.8,
-        criticalThreshold: number = 1.0
-    ): SiteCapacityStatus {
-        const constraints: CapacityConstraint[] = [];
-        let maxUtilization = 0;
-        let peakQuarter = projections[0]?.quarter || '';
-
-        // 1. Power Capacity Constraint
-        if (site.totalItCapacityMw > 0) {
-            const quartersOverLimit: string[] = [];
-            let peakUsed = 0;
-
-            for (const proj of projections) {
-                const utilization = proj.totalItPowerMw / site.totalItCapacityMw;
-                if (utilization > maxUtilization) {
-                    maxUtilization = utilization;
-                    peakQuarter = proj.quarter;
-                }
-                if (utilization >= criticalThreshold) {
-                    quartersOverLimit.push(proj.quarter);
-                }
-                peakUsed = Math.max(peakUsed, proj.totalItPowerMw);
-            }
-
-            const utilization = peakUsed / site.totalItCapacityMw;
-            constraints.push({
-                type: 'power',
-                name: 'IT Power Capacity',
-                limit: site.totalItCapacityMw,
-                used: peakUsed,
-                remaining: Math.max(0, site.totalItCapacityMw - peakUsed),
-                utilization,
-                status: this.getStatus(utilization, warningThreshold, criticalThreshold),
-                quartersOverLimit
-            });
-        }
-
-        // 2. Electrical Capacity Constraint
-        if (site.electricalCapacityMw > 0) {
-            const quartersOverLimit: string[] = [];
-            let peakUsed = 0;
-
-            for (const proj of projections) {
-                const utilization = proj.totalFacilityPowerMw / site.electricalCapacityMw;
-                if (utilization >= criticalThreshold) {
-                    quartersOverLimit.push(proj.quarter);
-                }
-                peakUsed = Math.max(peakUsed, proj.totalFacilityPowerMw);
-            }
-
-            const utilization = peakUsed / site.electricalCapacityMw;
-            constraints.push({
-                type: 'electrical',
-                name: 'Electrical Infrastructure',
-                limit: site.electricalCapacityMw,
-                used: peakUsed,
-                remaining: Math.max(0, site.electricalCapacityMw - peakUsed),
-                utilization,
-                status: this.getStatus(utilization, warningThreshold, criticalThreshold),
-                quartersOverLimit
-            });
-        }
-
-        // 3. Cooling Capacity Constraint (Liquid + Air)
-        const totalCoolingKw = site.liquidCoolingCapacityKw + site.airCoolingCapacityKw;
-        if (totalCoolingKw > 0) {
-            const quartersOverLimit: string[] = [];
-            let peakUsed = 0;
-
-            for (const proj of projections) {
-                const mechanicalKw = proj.mechanicalLoadMw * 1000;
-                const utilization = mechanicalKw / totalCoolingKw;
-                if (utilization >= criticalThreshold) {
-                    quartersOverLimit.push(proj.quarter);
-                }
-                peakUsed = Math.max(peakUsed, mechanicalKw);
-            }
-
-            const utilization = peakUsed / totalCoolingKw;
-            constraints.push({
-                type: 'cooling',
-                name: 'Cooling Capacity',
-                limit: totalCoolingKw / 1000, // Convert to MW for display
-                used: peakUsed / 1000,
-                remaining: Math.max(0, (totalCoolingKw - peakUsed) / 1000),
-                utilization,
-                status: this.getStatus(utilization, warningThreshold, criticalThreshold),
-                quartersOverLimit
-            });
-        }
-
-        // 4. Rack Space Constraint
-        if (site.totalRackSpaceU > 0) {
-            const quartersOverLimit: string[] = [];
-            // This would need line item rack space data - simplified for now
-            const utilization = site.usedRackSpaceU / site.totalRackSpaceU;
-            
-            if (utilization >= criticalThreshold) {
-                // Find quarters where new deployments push over
-                projections.forEach(p => {
-                    if (p.usedPowerMw > 0) quartersOverLimit.push(p.quarter);
+    static analyzeSiteCapacity(site: Site, projections: SiteProjection[], warningThreshold = 0.8,
+        criticalThreshold = 1): SiteCapacityStatus {
+        const byName = new Map<string, CapacityConstraint>();
+        let peakUtilization = 0;
+        let peakQuarter = projections[0]?.quarter ?? '';
+        for (const point of projections) {
+            for (const row of demand(site, point)) {
+                const utilization = row.limit ? row.used / row.limit : row.used > 0 ? Infinity : 0;
+                const previous = byName.get(row.name);
+                const quartersOverLimit = previous?.quartersOverLimit ?? [];
+                if (utilization >= criticalThreshold) quartersOverLimit.push(point.quarter);
+                if (previous && previous.utilization >= utilization) continue;
+                byName.set(row.name, {
+                    ...row, utilization, quartersOverLimit, remaining: row.limit - row.used,
+                    status: utilization >= criticalThreshold ? 'critical' : utilization >= warningThreshold ? 'warning' : 'ok',
                 });
+                if (utilization > peakUtilization) {
+                    peakUtilization = utilization;
+                    peakQuarter = point.quarter;
+                }
             }
-
-            constraints.push({
-                type: 'rack',
-                name: 'Rack Space',
-                limit: site.totalRackSpaceU,
-                used: site.usedRackSpaceU,
-                remaining: site.totalRackSpaceU - site.usedRackSpaceU,
-                utilization,
-                status: this.getStatus(utilization, warningThreshold, criticalThreshold),
-                quartersOverLimit
-            });
         }
-
-        // Determine overall status
-        const criticalCount = constraints.filter(c => c.status === 'critical').length;
-        const warningCount = constraints.filter(c => c.status === 'warning').length;
-        const overallStatus = criticalCount > 0 ? 'critical' : warningCount > 0 ? 'warning' : 'ok';
-
-        return {
-            siteId: site.id,
-            siteName: site.name,
-            constraints,
-            overallStatus,
-            peakQuarter,
-            peakUtilization: maxUtilization
-        };
+        const constraints = Array.from(byName.values());
+        const overallStatus = constraints.some(c => c.status === 'critical') ? 'critical' :
+            constraints.some(c => c.status === 'warning') ? 'warning' : 'ok';
+        return { siteId: site.id, siteName: site.name, constraints, overallStatus, peakQuarter, peakUtilization };
     }
 
-    /**
-     * Check if a proposed deployment would exceed any capacity constraints
-     */
-    static checkDeploymentCapacity(
-        site: Site,
-        currentProjections: SiteProjection[],
-        newPowerMw: number,
-        newCoolingKw: number,
-        newRackSpaceU: number
-    ): { allowed: boolean; violations: string[] } {
-        const violations: string[] = [];
-
-        // Check current peak + new deployment
-        const peakPower = currentProjections.length > 0
-            ? Math.max(...currentProjections.map(p => p.totalItPowerMw))
-            : 0;
-        if (site.totalItCapacityMw > 0 && peakPower + newPowerMw > site.totalItCapacityMw) {
-            violations.push(`Power capacity exceeded: ${(peakPower + newPowerMw).toFixed(2)} MW > ${site.totalItCapacityMw} MW`);
+    /** The legacy numeric cooling argument is unallocated kW. Pass a split to check each circuit. */
+    static checkDeploymentCapacity(site: Site, current: SiteProjection[], newPowerMw: number,
+        newCoolingKw: number | { liquid: number; air: number }, newRackSpaceU: number,
+        newElectricalMw = newPowerMw): { allowed: boolean; violations: string[] } {
+        const violations = new Set<string>();
+        for (const point of current.length ? current : [undefined]) {
+            const rows = demand(site, point);
+            let spareCooling = 0;
+            for (const row of rows) {
+                let added: number;
+                switch (row.type) {
+                    case 'power': added = newPowerMw; break;
+                    case 'rack': added = newRackSpaceU; break;
+                    case 'electrical': added = newElectricalMw; break;
+                    case 'cooling':
+                        spareCooling += (row.limit - row.used) * 1000;
+                        added = typeof newCoolingKw === 'number' ? 0 :
+                            (row.name === 'Liquid Cooling' ? newCoolingKw.liquid : newCoolingKw.air) / 1000;
+                        break;
+                }
+                if (row.used + added > row.limit) violations.add(row.name + ' exceeded');
+            }
+            if (typeof newCoolingKw === 'number' && rows.some(r => r.type === 'cooling') && newCoolingKw > spareCooling) {
+                violations.add('Cooling capacity exceeded');
+            }
         }
-
-        // Check electrical
-        const peakFacility = Math.max(...currentProjections.map(p => p.totalFacilityPowerMw));
-        if (site.electricalCapacityMw > 0 && peakFacility + newPowerMw * 1.35 > site.electricalCapacityMw) {
-            violations.push(`Electrical capacity exceeded: ${(peakFacility + newPowerMw * 1.35).toFixed(2)} MW > ${site.electricalCapacityMw} MW`);
-        }
-
-        // Check rack space
-        if (site.totalRackSpaceU > 0 && site.usedRackSpaceU + newRackSpaceU > site.totalRackSpaceU) {
-            violations.push(`Rack space exceeded: ${site.usedRackSpaceU + newRackSpaceU}U > ${site.totalRackSpaceU}U`);
-        }
-
-        return {
-            allowed: violations.length === 0,
-            violations
-        };
-    }
-
-    private static getStatus(
-        utilization: number,
-        warningThreshold: number,
-        criticalThreshold: number
-    ): 'ok' | 'warning' | 'critical' {
-        if (utilization >= criticalThreshold) return 'critical';
-        if (utilization >= warningThreshold) return 'warning';
-        return 'ok';
+        return { allowed: violations.size === 0, violations: [...violations] };
     }
 }

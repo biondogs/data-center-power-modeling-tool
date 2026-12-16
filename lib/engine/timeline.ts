@@ -1,4 +1,4 @@
-import { LineItem, CatalogItem } from "@prisma/client";
+import { activityMask, Projector, type Deployment } from './projector';
 import { TimeUtils } from "./time";
 
 export type TimelineItem = {
@@ -40,7 +40,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 export class TimelineEngine {
   static generateTimeline(
-    lineItems: (LineItem & { catalogItem: CatalogItem })[],
+    lineItems: (Deployment & { id: string; catalogItem: { name: string } })[],
     horizonStart: string,
     horizonEnd: string
   ): TimelineData {
@@ -49,33 +49,25 @@ export class TimelineEngine {
     const projectGroups = new Map<string | null, TimelineItem[]>();
 
     for (const item of lineItems) {
-      const startIdx = TimeUtils.toIndex(item.startQuarter);
-      const endIdx = item.endQuarter
-        ? TimeUtils.toIndex(item.endQuarter)
-        : TimeUtils.toIndex(horizonEnd);
-
-      const timelineItem: TimelineItem = {
-        id: item.id,
-        name: item.catalogItem.name,
-        projectTag: item.projectTag,
-        category: item.catalogItem.category,
-        startQuarter: item.startQuarter,
-        endQuarter: item.endQuarter || horizonEnd,
-        duration: endIdx - startIdx,
-        quantity: item.quantity,
-        powerMw: (item.catalogItem.powerKw * item.quantity) / 1000,
-        capex: item.catalogItem.cost * item.quantity,
-        color: CATEGORY_COLORS[item.catalogItem.category] || CATEGORY_COLORS.Other,
-        row: 0,
-      };
-
-      items.push(timelineItem);
-
-      const tag = item.projectTag || null;
-      if (!projectGroups.has(tag)) {
-        projectGroups.set(tag, []);
+      const active = activityMask(item, quarters);
+      const points = Projector.projectLineItem(item, { horizonStart, horizonEnd });
+      const category = item.typeOverride ?? item.catalogItem.category;
+      for (let i = 0; i < quarters.length; i++) {
+        if (!active[i] || active[i - 1]) continue;
+        let last = i;
+        while (active[last + 1]) last++;
+        const segment: TimelineItem = {
+          id: item.activities?.length ? item.id + ':' + quarters[i] : item.id,
+          name: item.catalogItem.name, projectTag: item.projectTag, category,
+          startQuarter: quarters[i], endQuarter: quarters[last], duration: last - i + 1,
+          quantity: item.quantity, powerMw: points[i].powerMw, capex: points[i - 1]?.capex ?? 0,
+          color: CATEGORY_COLORS[category] ?? CATEGORY_COLORS.Other, row: 0,
+        };
+        items.push(segment);
+        const group = projectGroups.get(item.projectTag) ?? [];
+        group.push(segment);
+        projectGroups.set(item.projectTag, group);
       }
-      projectGroups.get(tag)!.push(timelineItem);
     }
 
     const lanes: TimelineLane[] = [];

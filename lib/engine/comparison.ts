@@ -1,4 +1,4 @@
-import { SiteProjection } from "./aggregator";
+import type { SiteProjection } from "./aggregator";
 
 /**
  * Result of comparing two scenarios, containing projections,
@@ -30,7 +30,9 @@ export type ComparisonResult = {
 /**
  * Aggregated data for a single quarter across all sites
  */
-type AggregatedQuarterData = {
+export type AggregatedQuarterData = {
+    totalItPowerMw: number;
+    capacity: Record<string, number>;
     quarter: string;
     adjustedPowerMw: number;
     capex: number;
@@ -103,9 +105,9 @@ export class ScenarioComparison {
             // Skip if either is missing (data should be present for same quarters)
             if (!baseData || !compareData) continue;
 
-            // Compare adjusted power (the key metric for power consumption)
-            const baseValue = baseData.adjustedPowerMw;
-            const compareValue = compareData.adjustedPowerMw;
+            // Compare modeled load, including utility-exempt equipment
+            const baseValue = baseData.totalItPowerMw;
+            const compareValue = compareData.totalItPowerMw;
 
             // Only include if values actually differ (with small epsilon for floating point)
             const epsilon = 0.001;
@@ -123,13 +125,7 @@ export class ScenarioComparison {
         }
 
         // Sort by quarter chronologically
-        return differences.sort((a, b) => {
-            const parseQuarter = (q: string) => {
-                const [year, qNum] = q.split("-Q");
-                return parseInt(year) * 4 + parseInt(qNum) - 1;
-            };
-            return parseQuarter(a.quarter) - parseQuarter(b.quarter);
-        });
+        return differences.sort((a, b) => a.quarter.localeCompare(b.quarter));
     }
 
     /**
@@ -173,25 +169,25 @@ export function aggregateByQuarter(
             quarterMap.set(proj.quarter, {
                 quarter: proj.quarter,
                 adjustedPowerMw: 0,
+                totalItPowerMw: 0,
+                capacity: {},
                 capex: 0,
                 utilityCost: 0,
             });
         }
 
         const data = quarterMap.get(proj.quarter)!;
+        data.totalItPowerMw += proj.totalItPowerMw;
+        for (const [unit, count] of Object.entries(proj.capacity)) {
+            data.capacity[unit] = (data.capacity[unit] ?? 0) + count;
+        }
         data.adjustedPowerMw += proj.adjustedPowerMw;
         data.capex += proj.capex;
         data.utilityCost += proj.utilityCost;
     }
 
     // Convert map to array and sort by quarter
-    return Array.from(quarterMap.values()).sort((a, b) => {
-        const parseQuarter = (q: string) => {
-            const [year, qNum] = q.split("-Q");
-            return parseInt(year) * 4 + parseInt(qNum) - 1;
-        };
-        return parseQuarter(a.quarter) - parseQuarter(b.quarter);
-    });
+    return Array.from(quarterMap.values()).sort((a, b) => a.quarter.localeCompare(b.quarter));
 }
 
 /**
@@ -204,10 +200,10 @@ export function calculateSummaryDifferences(
 ): ComparisonResult["summary"] {
     // Calculate peak power for each scenario
     const basePeakPower = base.length > 0
-        ? Math.max(...base.map((b) => b.adjustedPowerMw))
+        ? Math.max(...base.map((b) => b.totalItPowerMw))
         : 0;
     const comparePeakPower = compare.length > 0
-        ? Math.max(...compare.map((c) => c.adjustedPowerMw))
+        ? Math.max(...compare.map((c) => c.totalItPowerMw))
         : 0;
 
     // Calculate totals for each scenario

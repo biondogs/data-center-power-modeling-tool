@@ -6,6 +6,7 @@ export type { Quarter } from "./time";
 export { Aggregator } from "./aggregator";
 export type {
   SiteProjection,
+  SiteInput,
   SiteWithLineItems,
 } from "./aggregator";
 
@@ -13,6 +14,7 @@ export type {
 export { Projector } from "./projector";
 export type {
   ProjectedPoint,
+  Deployment,
   ProjectorSettings,
 } from "./projector";
 
@@ -47,3 +49,8 @@ export type {
   WhatIfScenario,
   WhatIfResult,
 } from "./whatif";
+
+export { buildProfile, buildRateSchedule } from './schedule';
+export type { ProfileRow, RateRow, RateEvent } from './schedule';
+export { ScenarioComparison, aggregateByQuarter, calculateSummaryDifferences } from './comparison';
+export type { AggregatedQuarterData, ComparisonResult } from './comparison';
