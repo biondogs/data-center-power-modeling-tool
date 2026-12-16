@@ -152,10 +152,10 @@ export function extendRates(
     }
     const sorted = [...site.rates].sort(byQuarter).map(({ quarter, ratePerKwh }) => ({ quarter, ratePerKwh }));
     const last = sorted[sorted.length - 1];
-    const later = quarters.filter((q) => q > last.quarter);
+    const throughEnd = TimeUtils.generateRange(last.quarter, quarters.at(-1) ?? last.quarter);
     const continued = isAutomaticSchedule(sorted, site.electricityRatePerKwh, inflationRate)
-        ? buildRateSchedule({ initialRate: last.ratePerKwh, quarters: [last.quarter, ...later], inflationRate }).slice(1)
-        : later.map((quarter) => ({ quarter, ratePerKwh: last.ratePerKwh }));
+        ? buildRateSchedule({ initialRate: last.ratePerKwh, quarters: throughEnd, inflationRate }).slice(1)
+        : [];
     const known = [...sorted, ...continued];
     const inHorizon = new Set(quarters);
     return [
