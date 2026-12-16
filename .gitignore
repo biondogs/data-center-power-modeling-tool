@@ -15,3 +15,16 @@ dev.db
 .env.local
 .env.*.local
 openwiki/.last-update.json
+
+# Local tooling / generated artifacts
+!.env.example
+coverage/
+*.tsbuildinfo
+__pycache__/
+.DS_Store
+.playwright-mcp/
+.opencode/
+
+# Desktop packaging output
+release/
+dist-electron/
