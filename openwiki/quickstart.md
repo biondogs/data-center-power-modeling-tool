@@ -19,7 +19,7 @@ npx prisma db seed
 npm run dev
 ```
 
-The app runs at `http://localhost:3000`. Environment variables are loaded from `.env` (see `docs/INSTALL.md` for Docker/Caxa deployment).
+The app runs at `http://localhost:3000`. Environment variables are loaded from `.env` (see `docs/INSTALL.md` for Docker setup and `PORTABILITY.md` for desktop builds).
 
 ## Architecture at a Glance
 
@@ -31,12 +31,12 @@ The app runs at `http://localhost:3000`. Environment variables are loaded from `
 | Data fetching | TanStack Query (React Query) |
 | Database | SQLite via Prisma 6 |
 | Testing | Vitest 4 |
-| Deployment | Docker / Caxa binary |
+| Deployment | Electron desktop installers (macOS/Windows, `PORTABILITY.md`) / Docker |
 
 ## Navigation
 
-- **[`Architecture`](architecture/overview.md)** — App routing, engine modules, ScenarioView decomposition, data flow diagram.
-- **[`Data Model`](data-model.md)** — Prisma schema (5 models), entity relationships, business concepts, engine calculation formulas.
+- **[`Architecture`](architecture/overview.md)** — App routing, V15 engine modules, ScenarioView decomposition, data flow diagram, Electron packaging.
+- **[`Data Model`](data-model.md)** — Prisma schema (8 models incl. quarterly profiles/rates and activity masks), entity relationships, business concepts, engine calculation formulas.
 
 ## Core Concepts
 
@@ -44,22 +44,23 @@ The app runs at `http://localhost:3000`. Environment variables are loaded from `
 
 **Site** — A data center location within a scenario (e.g., BayView, Mt.Wash). Sites store power capacity limits (IT, electrical, cooling, rack space), baseline legacy loads, and electricity rates.
 
-**Line Item** — A hardware deployment row: links a catalog item to a site with a start/end quarter and quantity. The engine projects per-quarter power, capex, and capacity from these.
+**Line Item** — A hardware deployment row: links a catalog item to a site with a start quarter and an inclusive end quarter (both optional), and a quantity that may be fractional. The engine projects per-quarter power, capex, and capacity from these.
 
-**Quarterly granularity** — All time references use `YYYYQ#` format. Projections are computed per quarter from `horizonStart` to `horizonEnd`.
+**Quarterly granularity** — All time references use `YYYYQ#` format. Projections are computed per quarter from `horizonStart` to `horizonEnd`. Sites may store per-quarter capacity profiles and electricity rates; when absent, the engine derives them (rates escalate each Q3 by the inflation assumption).
 
 ## Existing Documentation
 
 The repository ships with detailed documentation in `docs/`:
 
 - `docs/ARCHITECTURE.md` — System architecture deep dive
+- `docs/MODEL_SPEC.md` — V15 workbook calculation contract
 - `docs/DEVELOPER_GUIDE.md` — Development workflows
 - `docs/USER_GUIDE.md` — End-user guide
 - `docs/INSTALL.md` — Setup and deployment
-- `docs/SECURITY_AUDIT.md` — Security review
-- `docs/UPGRADE.md` — Version upgrade notes
+- `docs/UPGRADE.md` — Upgrade and recovery (V15 migration rules)
+- `PORTABILITY.md` — Desktop installers and data transfer
 
 ## Backlog
 
-- **Test coverage** — `coverage/` directory exists but is not tracked as structured documentation. Consider linking key test modules (`lib/engine/features.test.ts`, `lib/actions.catalog.test.ts`) when test coverage docs are added.
-- **Docker/Caxa deployment** — `Dockerfile`, `docker-compose.yml`, `entrypoint.sh`, `PORTABILITY.md` exist but deployment steps are not yet wiki-ified. Source: `docs/INSTALL.md`.
+- **Test coverage** — Key suites exist (`lib/engine/*.test.ts`, `lib/actions.*.test.ts`, `prisma/upgrade.test.ts`, `components/scenario/model.test.ts`) but are not tracked as structured documentation.
+- **Docker/deployment** — `Dockerfile`, `docker-compose.yml`, `entrypoint.sh`, `PORTABILITY.md`, and the Electron packaging scripts exist but deployment steps are not yet wiki-ified. Source: `docs/INSTALL.md`, `electron-builder.yml`.
